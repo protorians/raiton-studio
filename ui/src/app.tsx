@@ -131,7 +131,7 @@ export function App() {
         </main>
 
         <footer className="mt-auto text-sm text-slate-500 dark:text-slate-400">
-          <a className="underline underline-offset-4" href="https://github.com/protorians/studio" rel="noreferrer">
+          <a className="underline underline-offset-4" href="https://github.com/protorians/raiton-studio" rel="noreferrer">
             {t(locale, "docs.link")}
           </a>
         </footer>

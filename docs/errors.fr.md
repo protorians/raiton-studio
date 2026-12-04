@@ -38,7 +38,7 @@ Chaque échec public expose un code stable `STUDIO_*`, un statut HTTP et une anc
   "status": 403,
   "message": "Permission refusée.",
   "details": {},
-  "docsUrl": "https://github.com/protorians/studio/blob/main/docs/errors.md#studio_permission_denied"
+  "docsUrl": "https://github.com/protorians/raiton-studio/blob/main/docs/errors.md#studio_permission_denied"
 }
 ```
 

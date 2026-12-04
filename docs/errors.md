@@ -38,7 +38,7 @@ Every public failure exposes a stable `STUDIO_*` code, an HTTP status and a docu
   "status": 403,
   "message": "Permission denied.",
   "details": {},
-  "docsUrl": "https://github.com/protorians/studio/blob/main/docs/errors.md#studio_permission_denied"
+  "docsUrl": "https://github.com/protorians/raiton-studio/blob/main/docs/errors.md#studio_permission_denied"
 }
 ```
 

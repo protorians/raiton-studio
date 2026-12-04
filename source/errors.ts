@@ -12,7 +12,7 @@ export interface StudioErrorDefinition {
   docsUrl?: string
 }
 
-const DOCS = "https://github.com/protorians/studio/blob/main/docs/errors.md"
+const DOCS = "https://github.com/protorians/raiton-studio/blob/main/docs/errors.md"
 
 function define(code: string, status: number, message: string): StudioErrorDefinition {
   return {code, status, message, docsUrl: `${DOCS}#${code.toLowerCase()}`}

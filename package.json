@@ -4,11 +4,11 @@
   "description": "Contract-driven back office and developer console for the Raiton framework: generated CRUD, data explorer, queue and event inspectors, playground and agent console.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/protorians/studio.git"
+    "url": "git+https://github.com/protorians/raiton-studio.git"
   },
-  "homepage": "https://github.com/protorians/studio#readme",
+  "homepage": "https://github.com/protorians/raiton-studio#readme",
   "bugs": {
-    "url": "https://github.com/protorians/studio/issues"
+    "url": "https://github.com/protorians/raiton-studio/issues"
   },
   "type": "module",
   "main": "./source/index.ts",

@@ -6,7 +6,7 @@ All notable changes to `@raiton/studio` are documented here.
 
 ### Added
 
-- Initialization of the `@raiton/studio` package and the `protorians/studio` repository.
+- Initialization of the `@raiton/studio` package and the `protorians/raiton-studio` repository.
 - Capability model for `crud`, `data-explorer`, `inspectors`, `playground`, `agent-console`, `seeds` and planned extensions (`pipelines`, `debug-tools`, `observability`, `database`, `hub`).
 - Fail-closed configuration resolution with environment overrides, base path validation, locale validation and capability dependency checks.
 - `StudioKernel`, `StudioRuntime`, health checks and a typed event sink.
