@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to `@raiton/studio` are documented here.
+
+## 0.1.0 — 2026-12-04
+
+### Added
+
+- Initialization of the `@raiton/studio` package and the `protorians/studio` repository.
+- Capability model for `crud`, `data-explorer`, `inspectors`, `playground`, `agent-console`, `seeds` and planned extensions (`pipelines`, `debug-tools`, `observability`, `database`, `hub`).
+- Fail-closed configuration resolution with environment overrides, base path validation, locale validation and capability dependency checks.
+- `StudioKernel`, `StudioRuntime`, health checks and a typed event sink.
+- Idempotent Raiton plugin and artifacts.
+- Stable `STUDIO_*` error catalogue and bilingual error guide.
+- `raiton studio` CLI: `init`, `doctor`, `capabilities`, `serve`, with JSON output and stable exit codes.
+- React + Vite + Tailwind UI shell with five locale catalogs (`en`, `zh-CN`, `hi`, `es`, `fr`) and a health panel.
+- Bun tests (exports, errors, configuration, CLI) and Vitest UI tests.
+- npm publish workflow for `main`, `beta` and `alpha`, with UI build verification, provenance, tag and GitHub release creation.
+- Bilingual README, development guide, `AGENTS.md` and `llms.txt`.

@@ -1,0 +1,92 @@
+# @raiton/studio — guide de développement
+
+[English](./development.md) | **Français**
+
+## Prérequis
+
+- Bun ≥ 1.4
+- Node.js 22 (publication npm et certains outils)
+- Une application Raiton `6.20.1-beta.42` pour tester l'intégration
+
+## Installation
+
+```bash
+bun install
+bun run typecheck
+bun run typecheck:ui
+bun test tests
+bun run test:ui
+```
+
+## Scripts
+
+| Script | Rôle |
+|---|---|
+| `bun run typecheck` | Typecheck la source serveur et les tests Bun. |
+| `bun run typecheck:ui` | Typecheck la SPA React. |
+| `bun test tests` | Exécute la suite de tests serveur. |
+| `bun run test:ui` | Exécute la suite de tests UI (Vitest + happy-dom). |
+| `bun run build:ui` | Build la SPA dans `dist/ui`. |
+| `bun run lint` | Lance les contrôles Biome. |
+| `bun run format` | Formate avec Biome. |
+| `bun run prepack` | Build l'UI avant le pack ou la publication. |
+
+## Stack
+
+- **Serveur** : TypeScript strict, Bun, primitives plugin et CLI de Raiton. Publié en source, sans étape de build.
+- **UI** : React 19, Vite, Tailwind CSS v4. Buildée dans `dist/ui` ; c'est la seule exception de packaging.
+- **Tests serveur** : `bun test`.
+- **Tests UI** : Vitest, Testing Library, happy-dom.
+- **Lint / format** : Biome.
+
+Les bibliothèques UI lourdes (TanStack Router/Query/Table/Form/Virtual, React Flow, uPlot, CodeMirror) sont ajoutées avec la fonctionnalité qui les nécessite, pas avant. Cela garde le bundle initial et la surface de dépendances honnêtes.
+
+## Arborescence
+
+```text
+source/
+  index.ts            Baril public
+  types.ts            Capacités, configuration et contrats de santé
+  errors.ts           Catalogue stable STUDIO_*
+  config.ts           Valeurs par défaut, validation, lecture/écriture
+  contracts.ts        Métadonnées de contrat partagées REST/OpenAPI/MCP
+  kernel.ts           StudioKernel, StudioRuntime et santé
+  plugin.ts           Plugin Raiton idempotent
+  artifacts.ts        Artefacts exposés au bridge Raiton
+  cli/                Service CLI et sortie
+  commands/           Définitions des commandes `raiton studio ...`
+  bin/                Binaire autonome `raiton-studio`
+ui/
+  src/app.tsx         Shell
+  src/i18n/           Cinq catalogues de langue (en, zh-CN, hi, es, fr)
+tests/                Suites de tests Bun
+docs/                 Guides bilingues
+```
+
+## Ajouter une capacité
+
+1. Ajoutez la capacité dans `CAPABILITIES`, `StudioCapabilityConfig` et `CAPABILITY_DEFINITIONS` dans `source/types.ts`.
+2. Déclarez ses dépendances et son indicateur `implemented`.
+3. Ajoutez les valeurs par défaut et la validation dans `source/config.ts`.
+4. Implémentez le service, le handler CQRS, les surfaces REST/GraphQL/MCP et la vue UI.
+5. Gatez chaque route, commande, outil MCP et vue UI derrière la capacité.
+6. Ajoutez un événement d'audit, un contrôle de santé et un code d'erreur stable si pertinent.
+7. Couvrez le parcours nominal, chaque refus et l'isolation tenant par des tests.
+8. Mettez à jour les deux README, `llms.txt`, `AGENTS.md`, le catalogue d'erreurs et `CHANGELOG.md`.
+
+## Cycle de branches et de publication
+
+| Branche | Rôle | Dist-tag npm | Version |
+|---|---|---|---|
+| `alpha` | Prototypes précoces | `alpha` | `x.y.z-alpha.N` |
+| `beta` | Branche de travail et de validation | `beta` | `x.y.z-beta.N` |
+| `main` | Versions stables | `latest` | `x.y.z` |
+
+Développez sur `beta`, validez-y, puis fusionnez sur `main`. Le workflow de publication exécute les typechecks, les deux suites de tests et le build UI. Il saute la publication tant que `NPM_TOKEN` n'est pas configuré, publie avec provenance et crée un tag et une GitHub Release pour chaque nouvelle version.
+
+## Règles
+
+- Ne jamais importer un chemin `@raiton/*` local, utiliser `workspace:*` ou contourner le registre npm.
+- Ne jamais committer `specs/`, `.specify/`, `dist/`, `node_modules/` ou un secret.
+- Ne jamais exposer un token, une chaîne de connexion ou les données d'un autre tenant dans un log, un événement ou une erreur.
+- Garder l'anglais comme langue de documentation par défaut et mettre à jour la traduction française dans le même commit.

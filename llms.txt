@@ -1,0 +1,60 @@
+# @raiton/studio
+
+Contract-driven back office and developer console for the Raiton framework: generated CRUD, data explorer, queue and event inspectors, playground and agent console.
+
+## Package
+
+- Name: `@raiton/studio`
+- Version: `0.1.0`
+- Runtime: Bun >= 1.4, Raiton `6.20.1-beta.42`
+- Entry point: `source/index.ts`
+- UI assets: `dist/ui` (built by `bun run build:ui`)
+- CLI: `raiton studio ...` and `raiton-studio ...`
+
+## Capabilities
+
+- `crud`: list, detail, create and edit screens generated from contracts.
+- `data-explorer`: resources, filters, relations and controlled export.
+- `inspectors`: queues, jobs, events, outbox, DLQ and errors.
+- `playground`: commands, queries, routes and MCP tools with contracts.
+- `agent-console`: run, inspect, replay and approve agents.
+- `seeds`: demo data sets, fixtures and controlled reset.
+- Planned extensions: `pipelines`, `debug-tools`, `observability`, `database`, `hub`.
+
+## Core APIs
+
+```ts
+resolveStudioConfig(input?)
+loadStudioConfig(workdir?, env?)
+writeStudioConfig(workdir, config, {force?, dryRun?})
+enabledCapabilities(config)
+capabilityEnabled(config, id)
+createStudioKernel(input?, options?)
+new StudioKernel(config, {workdir?, assetsDirectory?, now?, emit?})
+StudioRuntime.use(kernel) / StudioRuntime.require()
+kernel.health()
+kernel.emit(name, payload, context?)
+StudioPlugin
+studioHealth(kernel?)
+StudioCliService
+```
+
+## CLI
+
+```bash
+raiton studio init [--base-path /studio] [--capabilities crud,inspectors] [--dry-run] [--force]
+raiton studio doctor [--json]
+raiton studio capabilities [--json]
+raiton studio serve [--port 5711] [--host 127.0.0.1] [--json]
+```
+
+Exit codes: `0` success, `1` usage/refusal, `2` configuration or runtime failure.
+
+## Rules
+
+- A disabled capability mounts no route, command, MCP tool or UI view.
+- Fail closed on unknown configuration, missing dependency, incomplete adapter or incompatible contract.
+- One handler per action; every surface delegates to it.
+- No secret in logs, events, errors, audit contexts or fixtures.
+- Same-origin, strict CSP, no iframe, no CORS, configurable base path.
+- English documentation is the default; French translation ships in the same commit.
