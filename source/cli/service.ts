@@ -100,14 +100,20 @@ const CONTENT_TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
 }
 
-function missingAssetsPage(basePath: string): string {
+function missingAssetsPage(basePath: string, assetsDirectory: string): string {
   return `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Studio assets missing</title></head>
 <body>
   <main>
     <h1>Studio UI assets are missing</h1>
-    <p>Build the UI with <code>bun run build:ui</code> from the package, then restart Studio.</p>
+    <p>The configured assets directory does not contain an <code>index.html</code>:</p>
+    <p><code>${assetsDirectory}</code></p>
+    <p><code>@raiton/studio</code> ships its built SPA in the package's own <code>dist/ui</code>
+    directory. A normal install needs no build step. If the file is missing, reinstall the
+    package, or run <code>bun run build:ui</code> from the <code>@raiton/studio</code> package
+    repository before publishing.</p>
+    <p>Run <code>raiton studio doctor</code> for a full diagnostic.</p>
     <p>Expected route: <code>${basePath}</code></p>
   </main>
 </body>
@@ -218,7 +224,7 @@ export class StudioCliService {
         let target = requested
         if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) target = path.join(root, "index.html")
         if (!fs.existsSync(target)) {
-          return new Response(missingAssetsPage(basePath), {
+          return new Response(missingAssetsPage(basePath, assetsDirectory), {
             status: 503,
             headers: {"Content-Type": "text/html; charset=utf-8", ...securityHeaders()},
           })

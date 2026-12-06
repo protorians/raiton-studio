@@ -2,6 +2,13 @@
 
 All notable changes to `@raiton/studio` are documented here.
 
+## Unreleased
+
+### Fixed
+
+- `resolveAssetsDirectory()` now falls back to the SPA shipped in the package's own `dist/ui` when the configured default `dist/ui` does not exist in the working directory. Consumers no longer have to build the UI or duplicate its path in `raiton-studio.config.json`; `raiton studio doctor` and `raiton studio serve` work after a plain install.
+- The `503` missing-assets page names the resolved directory and clarifies that `bun run build:ui` is a maintainer command run before publishing, not a consumer prerequisite.
+
 ## 0.1.0-beta.1 — 2026-12-06
 
 ### Added

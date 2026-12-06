@@ -26,7 +26,7 @@ bun run test:ui
 | `bun run typecheck:ui` | Typecheck the React SPA. |
 | `bun test tests` | Run the server test suite. |
 | `bun run test:ui` | Run the UI test suite (Vitest + happy-dom). |
-| `bun run build:ui` | Build the SPA into `dist/ui`. |
+| `bun run build:ui` | Build the SPA into `dist/ui` (required before publishing, not for consumers). |
 | `bun run lint` | Run Biome checks. |
 | `bun run format` | Format with Biome. |
 | `bun run prepack` | Build the UI before packing or publishing. |

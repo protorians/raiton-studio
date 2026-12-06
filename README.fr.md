@@ -38,7 +38,7 @@ Une capacité désactivée ne monte ni route, ni table, ni commande, ni outil MC
 - **GraphQL** : surface optionnelle déléguée aux mêmes handlers et gardes.
 - **MCP** : `studio.resources`, `studio.query`, `studio.inspect`, `studio.playground`.
 - **CLI** : `raiton studio init`, `doctor`, `capabilities`, `serve`.
-- **UI** : SPA React buildée dans `dist/ui`, servie sous `studio.basePath`.
+- **UI** : SPA React livrée dans `dist/ui`, servie sous `studio.basePath` par le serveur de prévisualisation `raiton studio serve`.
 
 ## Dépendances
 
@@ -88,15 +88,14 @@ bunx raiton-studio init --base-path /studio
 bunx raiton-studio doctor --json
 ```
 
-Buildez et prévisualisez l'UI embarquée :
+Prévisualisez l'UI embarquée :
 
 ```bash
-bun run build:ui
 bunx raiton-studio serve --port 5711
 # http://127.0.0.1:5711/studio
 ```
 
-Le serveur publie sa source TypeScript sans build. La SPA React est le seul artefact buildé : elle est produite dans `dist/ui`, incluse dans le paquet npm et servie par le plugin.
+Le serveur publie sa source TypeScript sans build. La SPA React est le seul artefact buildé : elle est produite dans `dist/ui`, incluse dans le paquet npm et servie par `raiton studio serve`. Les consommateurs n'ont pas à la builder : lorsque le `assets.directory` configuré ne contient pas de build, la valeur par défaut `dist/ui` résout vers la SPA livrée dans le paquet. `bun run build:ui` est une commande de maintaineur exécutée avant publication.
 
 ## API publique
 

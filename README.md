@@ -38,7 +38,7 @@ A disabled capability mounts no route, table, command, MCP tool or UI view. Conf
 - **GraphQL**: optional surface delegated to the same handlers and guards.
 - **MCP**: `studio.resources`, `studio.query`, `studio.inspect`, `studio.playground`.
 - **CLI**: `raiton studio init`, `doctor`, `capabilities`, `serve`.
-- **UI**: React SPA built into `dist/ui`, served under `studio.basePath`.
+- **UI**: React SPA shipped in `dist/ui`, served under `studio.basePath` by the `raiton studio serve` preview server.
 
 ## Dependencies
 
@@ -88,15 +88,14 @@ bunx raiton-studio init --base-path /studio
 bunx raiton-studio doctor --json
 ```
 
-Build and preview the embedded UI:
+Preview the embedded UI:
 
 ```bash
-bun run build:ui
 bunx raiton-studio serve --port 5711
 # http://127.0.0.1:5711/studio
 ```
 
-The server publishes its TypeScript source without a build step. The React UI is the only built artifact: it is produced in `dist/ui`, included in the npm package and served by the plugin.
+The server publishes its TypeScript source without a build step. The React UI is the only built artifact: it is produced in `dist/ui`, included in the npm package and served by `raiton studio serve`. Consumers do not need to build it: when the configured `assets.directory` has no build, the default `dist/ui` resolves to the SPA shipped in the package. `bun run build:ui` is a contributor command that runs before publishing.
 
 ## Public API
 

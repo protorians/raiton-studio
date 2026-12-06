@@ -16,7 +16,7 @@ Every public failure exposes a stable `STUDIO_*` code, an HTTP status and a docu
 | `STUDIO_PERMISSION_DENIED` | 403 | The actor lacks the required scope. |
 | `STUDIO_TENANT_REQUIRED` | 403 | A tenant is required for this action. |
 | `STUDIO_TENANT_FORBIDDEN` | 403 | Access to another tenant is refused. |
-| `STUDIO_ASSETS_MISSING` | 503 | The UI assets are not built. Run `bun run build:ui`. |
+| `STUDIO_ASSETS_MISSING` | 503 | The configured assets directory has no built UI. A normal install uses the SPA shipped in `@raiton/studio/dist/ui`; maintainers rebuild it with `bun run build:ui` before publishing. |
 | `STUDIO_ASSETS_FORBIDDEN` | 403 | The requested asset escapes the asset root. |
 | `STUDIO_NOT_FOUND` | 404 | The resource does not exist. |
 | `STUDIO_METHOD_NOT_ALLOWED` | 405 | The HTTP method is not allowed on this route. |

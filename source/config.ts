@@ -21,6 +21,16 @@ import {
 export const DEFAULT_BASE_PATH = "/studio"
 export const DEFAULT_ASSETS_DIRECTORY = "dist/ui"
 
+/**
+ * Built UI assets shipped inside the npm package.
+ *
+ * `dist/ui` is the only built artifact: it is produced from `ui/` before
+ * publishing and installed next to this source file. Consumers never have to
+ * build the SPA themselves, and contributors run `bun run build:ui` in the
+ * package repository.
+ */
+export const SHIPPED_ASSETS_DIRECTORY = path.resolve(import.meta.dir, "..", DEFAULT_ASSETS_DIRECTORY)
+
 export const DEFAULT_STUDIO_CAPABILITIES: StudioCapabilityConfig = {
   crud: true,
   dataExplorer: true,
@@ -254,9 +264,21 @@ export function resolveStudioConfig(
 }
 
 export function resolveAssetsDirectory(config: StudioConfig, workdir: string = process.cwd()): string {
-  return path.isAbsolute(config.assets.directory)
-    ? config.assets.directory
-    : path.resolve(workdir, config.assets.directory)
+  if (path.isAbsolute(config.assets.directory)) return config.assets.directory
+
+  const resolved = path.resolve(workdir, config.assets.directory)
+  if (hasBuiltAssets(resolved)) return resolved
+
+  // The default value is the package's own build output. When the working
+  // directory has no custom build, fall back to the SPA shipped in the npm
+  // package instead of reporting the consumer's project as broken.
+  if (config.assets.directory === DEFAULT_ASSETS_DIRECTORY) return SHIPPED_ASSETS_DIRECTORY
+
+  return resolved
+}
+
+function hasBuiltAssets(directory: string): boolean {
+  return fs.existsSync(path.join(directory, "index.html"))
 }
 
 export function loadStudioConfig(workdir: string = process.cwd(), env: NodeJS.ProcessEnv = process.env): StudioConfig {
