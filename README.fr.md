@@ -6,7 +6,7 @@
 
 **Famille** : Application Services & DX  
 **Framework cible** : Raiton `6.20.1-beta.42`  
-**Statut** : `0.1.0-beta.1` — initialisation du projet (kernel de configuration, CLI, shell UI et pipeline de publication). Les services de capacités sont livrés progressivement.
+**Statut** : `0.1.0-beta.2` — initialisation du projet (kernel de configuration, CLI, shell UI et pipeline de publication). Les services de capacités sont livrés progressivement.
 
 ## Vue d'ensemble
 

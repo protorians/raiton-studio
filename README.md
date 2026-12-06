@@ -6,7 +6,7 @@
 
 **Family**: Application Services & DX  
 **Target framework**: Raiton `6.20.1-beta.42`  
-**Status**: `0.1.0-beta.1` — project initialization (configuration kernel, CLI, UI shell and publishing pipeline). Capability services are delivered incrementally.
+**Status**: `0.1.0-beta.2` — project initialization (configuration kernel, CLI, UI shell and publishing pipeline). Capability services are delivered incrementally.
 
 ## Overview
 
