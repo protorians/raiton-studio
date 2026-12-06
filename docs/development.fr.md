@@ -82,7 +82,7 @@ docs/                 Guides bilingues
 | `beta` | Branche de travail et de validation | `beta` | `x.y.z-beta.N` |
 | `main` | Versions stables | `latest` | `x.y.z` |
 
-Développez sur `beta`, validez-y, puis fusionnez sur `main`. Le workflow de publication exécute les typechecks, les deux suites de tests et le build UI. Il saute la publication tant que `NPM_TOKEN` n'est pas configuré, publie avec provenance et crée un tag et une GitHub Release pour chaque nouvelle version.
+Développez sur `beta`, validez-y, puis fusionnez sur `main`. Le workflow de publication exécute les typechecks, les deux suites de tests et le build UI. Il vérifie que la version correspond à la branche (`x.y.z-beta.N` sur `beta`, `x.y.z` sur `main`), stage la release sur npm avec provenance et vérifie que la version est bien live. Lorsque npm impose une release stagée, un mainteneur l'approuve avec 2FA dans l'onglet Staged Packages, puis relance le workflow pour créer le tag et la GitHub Release.
 
 ## Règles
 

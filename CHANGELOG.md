@@ -2,7 +2,7 @@
 
 All notable changes to `@raiton/studio` are documented here.
 
-## 0.1.0 — 2026-12-04
+## 0.1.0-beta.1 — 2026-12-06
 
 ### Added
 
@@ -17,3 +17,8 @@ All notable changes to `@raiton/studio` are documented here.
 - Bun tests (exports, errors, configuration, CLI) and Vitest UI tests.
 - npm publish workflow for `main`, `beta` and `alpha`, with UI build verification, provenance, tag and GitHub release creation.
 - Bilingual README, development guide, `AGENTS.md` and `llms.txt`.
+
+### Fixed
+
+- The publish workflow now validates that `beta` and `alpha` only ship `x.y.z-beta.N` / `x.y.z-alpha.N` prereleases and that `main` only ships stable versions, instead of inventing a `-beta.<run>` tag.
+- Staged npm releases are detected and reported. The tag and GitHub release are only created once the version is actually installable; a warning points to the 2FA approval step in the npm Staged Packages tab.

@@ -4,7 +4,7 @@ import * as studio from "../source/index.ts"
 describe("@raiton/studio public exports", () => {
   it("exposes the version and contract metadata", () => {
     expect(studio.STUDIO_NAME).toBe("@raiton/studio")
-    expect(studio.STUDIO_VERSION).toBe("0.1.0")
+    expect(studio.STUDIO_VERSION).toBe("0.1.0-beta.1")
     expect(studio.CONTRACT_VERSION).toBe("1.0.0")
     expect(studio.STUDIO_CONTRACT.name).toBe("@raiton/studio")
   })

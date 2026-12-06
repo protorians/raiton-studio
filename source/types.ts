@@ -6,7 +6,7 @@
  */
 
 export const STUDIO_NAME = "@raiton/studio"
-export const STUDIO_VERSION = "0.1.0"
+export const STUDIO_VERSION = "0.1.0-beta.1"
 export const CONTRACT_VERSION = "1.0.0"
 export const CONFIG_VERSION = 1
 export const CONFIG_FILE = "raiton-studio.config.json"

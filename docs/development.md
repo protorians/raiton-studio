@@ -82,7 +82,7 @@ docs/                 Bilingual guides
 | `beta` | Working and validation branch | `beta` | `x.y.z-beta.N` |
 | `main` | Stable releases | `latest` | `x.y.z` |
 
-Develop on `beta`, validate there, then merge to `main`. The publish workflow runs typechecks, both test suites and the UI build. It skips publication until `NPM_TOKEN` is configured, publishes with provenance and creates a tag and GitHub release for every new version.
+Develop on `beta`, validate there, then merge to `main`. The publish workflow runs typechecks, both test suites and the UI build. It validates that the version matches the branch (`x.y.z-beta.N` on `beta`, `x.y.z` on `main`), stages the release on npm with provenance and verifies that the version is live. When npm requires a staged release, a maintainer approves it with 2FA in the Staged Packages tab, then re-runs the workflow to create the tag and GitHub release.
 
 ## Rules
 

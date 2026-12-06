@@ -1,6 +1,6 @@
 {
   "name": "@raiton/studio",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "description": "Contract-driven back office and developer console for the Raiton framework: generated CRUD, data explorer, queue and event inspectors, playground and agent console.",
   "repository": {
     "type": "git",

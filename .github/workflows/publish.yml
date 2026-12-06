@@ -13,15 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       dist-tag:
-        description: "npm dist-tag to publish under"
+        description: "npm dist-tag (latest, beta, alpha or next). Leave empty to derive it from the branch."
         required: false
-        default: latest
-        type: choice
-        options:
-          - latest
-          - beta
-          - alpha
-          - next
+        type: string
 
 concurrency:
   group: publish-${{ github.ref }}
@@ -36,7 +30,7 @@ jobs:
     name: Publish to npm
     runs-on: ubuntu-latest
     outputs:
-      published: ${{ steps.check.outputs.exists != 'true' && steps.token.outputs.available == 'true' }}
+      live: ${{ steps.live.outputs.live }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -51,6 +45,37 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+
+      - name: Upgrade npm
+        run: npm install --global npm@^11.15.0
+
+      - name: Validate version for branch
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          case "$BRANCH" in
+            main)
+              if [[ "$version" == *-* ]]; then
+                echo "::error::Branch 'main' must publish a stable version (x.y.z), got $version"
+                exit 1
+              fi
+              ;;
+            beta)
+              if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
+                echo "::error::Branch 'beta' must publish a prerelease (x.y.z-beta.N), got $version"
+                exit 1
+              fi
+              ;;
+            alpha)
+              if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]; then
+                echo "::error::Branch 'alpha' must publish a prerelease (x.y.z-alpha.N), got $version"
+                exit 1
+              fi
+              ;;
+          esac
+          echo "Version $version is valid for branch '$BRANCH'"
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -124,28 +149,70 @@ jobs:
             echo "::notice::NPM_TOKEN is not configured for this repository; publish is skipped."
           fi
 
-      - name: Check if version is already published
+      - name: Check if version is already published or staged
         id: check
+        env:
+          VERSION: ${{ steps.dist.outputs.version }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          # The authenticated packument also lists versions that are staged but
+          # not approved yet. Such a version already owns its semver slot and
+          # must not be staged again.
+          exists="$(node --input-type=module -e '
+            const version = process.env.VERSION
+            const headers = process.env.NODE_AUTH_TOKEN
+              ? { authorization: `Bearer ${process.env.NODE_AUTH_TOKEN}` }
+              : {}
+            const res = await fetch("https://registry.npmjs.org/@raiton%2Fstudio", { headers })
+            if (!res.ok) {
+              console.log("false")
+              process.exit(0)
+            }
+            const doc = await res.json()
+            console.log(String(Boolean(doc.versions?.[version])))
+          ')"
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+          if [ "$exists" = "true" ]; then
+            echo "::notice::Version $VERSION is already published or staged on npm."
+          fi
+
+      - name: Stage release
+        if: steps.token.outputs.available == 'true' && steps.check.outputs.exists != 'true'
+        run: npm stage publish --access public --provenance --tag "${{ steps.dist.outputs.tag }}"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Verify publication is live
+        id: live
         env:
           VERSION: ${{ steps.dist.outputs.version }}
         run: |
           if npm view "@raiton/studio@$VERSION" version >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Version $VERSION is already published on npm, skipping."
+            echo "live=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::@raiton/studio@$VERSION is live on npm."
           else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "live=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::@raiton/studio@$VERSION is not live yet. It was staged and awaits 2FA approval in the Staged Packages tab on npmjs.com. No tag or GitHub release is created until it is approved; re-run this workflow afterwards."
           fi
 
-      - name: Publish
-        if: steps.token.outputs.available == 'true' && steps.check.outputs.exists != 'true'
-        run: npm publish --access public --provenance --tag "${{ steps.dist.outputs.tag }}"
+      - name: Summarize pending approval
+        if: steps.live.outputs.live != 'true'
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ steps.dist.outputs.version }}
+        run: |
+          {
+            echo "### Release awaiting 2FA approval"
+            echo ""
+            echo "@raiton/studio@$VERSION has been staged and is not installable yet."
+            echo ""
+            echo "1. Open https://www.npmjs.com/package/@raiton/studio and approve the staged version in the Staged Packages tab."
+            echo "2. Re-run this workflow (Run workflow) to create the tag and GitHub release once the version is live."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   release:
     name: Create tag and GitHub release
     needs: publish
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && needs.publish.outputs.published == 'true'
+    if: needs.publish.outputs.live == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -165,14 +232,18 @@ jobs:
 
           case "$BRANCH" in
             main)
+              if [[ "$version" == *-* ]]; then
+                echo "::error::Branch 'main' must publish a stable version (x.y.z), got $version"
+                exit 1
+              fi
               tag="v${version}"
               ;;
             alpha|beta)
-              if [[ "$version" == *-"$BRANCH"* ]]; then
-                tag="v${version}"
-              else
-                tag="v${version}-${BRANCH}.${GITHUB_RUN_NUMBER}"
+              if [[ "$version" != *-"$BRANCH".* ]]; then
+                echo "::error::Branch '$BRANCH' must publish a '$BRANCH' prerelease (x.y.z-$BRANCH.N), got $version"
+                exit 1
               fi
+              tag="v${version}"
               prerelease=true
               ;;
             *)
