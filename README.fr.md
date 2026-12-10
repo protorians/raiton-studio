@@ -32,6 +32,16 @@ Le module est embarqué dans une application Raiton. Il se monte sous un chemin 
 
 Une capacité désactivée ne monte ni route, ni table, ni commande, ni outil MCP, ni vue UI. La validation de configuration est fail-closed : une capacité inconnue ou une dépendance manquante arrête le démarrage avec une erreur stable `STUDIO_*`.
 
+## Artifact Bridge
+
+Le Bolt se consomme via l'**Artifact Bridge** Raiton, chemin d'intégration par défaut. Son `package.json` déclare :
+
+```json
+"raiton": { "artifacts": "./source/artifacts.ts" }
+```
+
+Le bridge découvre et monte `StudioPlugin`, les contrats partagés, les événements et les types publics. Le code applicatif n'appelle pas `app.register(new StudioPlugin())` et ne monte aucune route à la main. Le plugin programmatique reste disponible via `@raiton/studio/plugin` pour les intégrations hors bridge.
+
 ## Surfaces
 
 - **REST** : routes générées depuis les contrats schema-first.

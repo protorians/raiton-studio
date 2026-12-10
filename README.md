@@ -32,6 +32,16 @@ The module is embedded in a Raiton application. It mounts under a configurable, 
 
 A disabled capability mounts no route, table, command, MCP tool or UI view. Configuration validation is fail-closed: an unknown capability or a missing dependency stops the startup with a stable `STUDIO_*` error.
 
+## Artifact Bridge
+
+The Bolt is consumed through the Raiton **Artifact Bridge**, the default integration path. Its `package.json` declares:
+
+```json
+"raiton": { "artifacts": "./source/artifacts.ts" }
+```
+
+The bridge discovers and mounts `StudioPlugin`, the shared contracts, events and public types. Application code does not call `app.register(new StudioPlugin())` or mount a route manually. The programmatic plugin stays available through `@raiton/studio/plugin` for integrations outside the bridge.
+
 ## Surfaces
 
 - **REST**: routes generated from schema-first contracts.
