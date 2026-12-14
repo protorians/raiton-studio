@@ -6,7 +6,7 @@
 
 - Bun ≥ 1.4
 - Node.js 22 (publication npm et certains outils)
-- Une application Raiton `6.20.1-beta.42` pour tester l'intégration
+- Une application Raiton `6.22.0-beta.48` pour tester l'intégration
 
 ## Installation
 
@@ -26,7 +26,8 @@ bun run test:ui
 | `bun run typecheck:ui` | Typecheck la SPA React. |
 | `bun test tests` | Exécute la suite de tests serveur. |
 | `bun run test:ui` | Exécute la suite de tests UI (Vitest + happy-dom). |
-| `bun run build:ui` | Build la SPA dans `dist/ui`. |
+| `bun run build:ui` | Build la SPA dans `dist/ui` (requis avant publication, pas pour les consommateurs). |
+| `bun run check:size` | Vérifie que l'UI buildée respecte le budget gzip. |
 | `bun run lint` | Lance les contrôles Biome. |
 | `bun run format` | Formate avec Biome. |
 | `bun run prepack` | Build l'UI avant le pack ou la publication. |
@@ -46,19 +47,31 @@ Les bibliothèques UI lourdes (TanStack Router/Query/Table/Form/Virtual, React F
 ```text
 source/
   index.ts            Baril public
-  types.ts            Capacités, configuration et contrats de santé
+  types.ts            Capacités, configuration, domaine et contrats de santé
   errors.ts           Catalogue stable STUDIO_*
   config.ts           Valeurs par défaut, validation, lecture/écriture
   contracts.ts        Métadonnées de contrat partagées REST/OpenAPI/MCP
-  kernel.ts           StudioKernel, StudioRuntime et santé
+  kernel.ts           StudioKernel, StudioRuntime, câblage des services et santé
   plugin.ts           Plugin Raiton idempotent
   artifacts.ts        Artefacts exposés au bridge Raiton
-  cli/                Service CLI et sortie
-  commands/           Définitions des commandes `raiton studio ...`
+  ports/              Ports store, debug, inspecteurs/agents, métriques/stockage, DB
+  adapters/           Adaptateurs mémoire et adaptateurs optionnels de métadonnées ORM
+  services/           Auth, audit, CRUD, inspecteurs, playground, seeds, pipelines, architecture,
+                      debug, observabilité, base de données, hub, hooks, diagnostics, OpenAPI
+  cqrs/               Bus CQRS partagé
+  controllers/        Définitions de routes REST et contrôleurs par famille
+  http/               Helpers et handler fetch/serveur
+  mcp/ + graphql/     Outils/politique MCP et resolvers GraphQL optionnels
+  cli/ + commands/    Service CLI, sortie JSON, commandes `raiton studio ...`
   bin/                Binaire autonome `raiton-studio`
 ui/
-  src/app.tsx         Shell
+  src/app.tsx         Shell avec navigation pilotée par capacités et auth bearer en mémoire
+  src/api/            Client fetch (jeton uniquement en mémoire)
+  src/features/       CRUD, inspecteurs, playground, agents, seeds, pipelines, architecture,
+                      debug, observabilité, base de données, hub, vue d'ensemble
+  src/lib/            schemaToFields et parsing des filtres d'URL
   src/i18n/           Cinq catalogues de langue (en, zh-CN, hi, es, fr)
+scripts/              Vérificateur de budget bundle check-size.ts
 tests/                Suites de tests Bun
 docs/                 Guides bilingues
 ```
@@ -82,7 +95,7 @@ docs/                 Guides bilingues
 | `beta` | Branche de travail et de validation | `beta` | `x.y.z-beta.N` |
 | `main` | Versions stables | `latest` | `x.y.z` |
 
-Développez sur `beta`, validez-y, puis fusionnez sur `main`. Le workflow de publication exécute les typechecks, les deux suites de tests et le build UI. Il saute la publication tant que `NPM_TOKEN` n'est pas configuré, publie avec provenance et crée un tag et une GitHub Release pour chaque nouvelle version.
+Développez sur `beta`, validez-y, puis fusionnez sur `main`. Le workflow de publication exécute les typechecks, les deux suites de tests et le build UI. Il vérifie que la version correspond à la branche (`x.y.z-beta.N` sur `beta`, `x.y.z` sur `main`), stage la release sur npm avec provenance et vérifie que la version est bien live. Lorsque npm impose une release stagée, un mainteneur l'approuve avec 2FA dans l'onglet Staged Packages, puis relance le workflow pour créer le tag et la GitHub Release.
 
 ## Règles
 

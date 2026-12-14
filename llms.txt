@@ -1,25 +1,42 @@
 # @raiton/studio
 
-Contract-driven back office and developer console for the Raiton framework: generated CRUD, data explorer, queue and event inspectors, playground and agent console.
+Contract-driven back office and developer console for the Raiton framework: generated CRUD, data explorer, queue/event inspectors, playground, agent console, seeds, pipelines, debug tools, in-memory observability, project database explorer, optional multi-project hub and deterministic architecture maps.
 
 ## Package
 
 - Name: `@raiton/studio`
-- Version: `0.1.0`
-- Runtime: Bun >= 1.4, Raiton `6.20.1-beta.42`
+- Version: `0.1.0-beta.2`
+- Runtime: Bun >= 1.4, Raiton `6.22.0-beta.48`
 - Entry point: `source/index.ts`
-- UI assets: `dist/ui` (built by `bun run build:ui`)
-- CLI: `raiton studio ...` and `raiton-studio ...`
+- Artifact Bridge: `"raiton": { "artifacts": "./source/artifacts.ts" }`
+- UI assets: `dist/ui` shipped prebuilt in the npm package
 
 ## Capabilities
 
-- `crud`: list, detail, create and edit screens generated from contracts.
-- `data-explorer`: resources, filters, relations and controlled export.
-- `inspectors`: queues, jobs, events, outbox, DLQ and errors.
-- `playground`: commands, queries, routes and MCP tools with contracts.
-- `agent-console`: run, inspect, replay and approve agents.
-- `seeds`: demo data sets, fixtures and controlled reset.
-- Planned extensions: `pipelines`, `debug-tools`, `observability`, `database`, `hub`.
+Every capability is independently toggleable; disabled capabilities mount no route, MCP tool effect, UI view or command effect.
+
+- `crud`: list, detail, create, update, delete through the shared CQRS bus.
+- `data-explorer`: filters, server-side pagination/sort, controlled export.
+- `inspectors`: queues, jobs, events, outbox, DLQ, audited replay.
+- `playground`: bounded command/query/route/MCP execution with budgets and history.
+- `agent-console`: run listing, detail, replay, approvals.
+- `seeds`: versioned packs, environment guard, confirmation in production.
+- `pipelines`: contract/route/middleware/plugin graph, timelines, ecosystem, manifest/contract diff.
+- `debug-tools`: request journal, explain, confirmed replay, redacted SSE logs.
+- `observability`: in-memory performance/storage, Prometheus parser, ring buffer, SSE.
+- `database`: project ORM introspection, rows, guarded SQL, audited writes, explain, export.
+- `hub`: registry (`studio.projects.json`), health with timeout/cache, deep links, no proxy, tokenEnv references only.
+- `architecture`: deterministic map from artifacts, artifact-bridge bindings and dependency injection — graph JSON, Archify-compatible architecture IR, standalone interactive HTML; no AI, no network.
+
+## Auth and security
+
+- Bearer tokens only; `STUDIO_TOKEN` env adapter or host `AuthAdapter`/`TokenMapAuthAdapter`.
+- Scopes: `studio:read`, `studio:query`, `studio:inspect`, `studio:playground`, `studio:replay`, `studio:seed`, `studio:admin`, `studio:db:read`, `studio:db:write`.
+- Token stays in browser memory; no localStorage/cookie/URL persistence.
+- Same-origin only: strict CSP, `frame-ancestors 'none'`, no CORS, configurable `basePath`, path traversal refusal.
+- Tenant isolation server-side; foreign and missing resources share `404 STUDIO_NOT_FOUND`.
+- Audit proof for every admin action; compliance hook evidence; redaction across audit/events/debug/playground/inspectors.
+- Database read-only by default; writes require scope, confirmation and allowed environment; connection strings never leave the server.
 
 ## Core APIs
 
@@ -30,31 +47,69 @@ writeStudioConfig(workdir, config, {force?, dryRun?})
 enabledCapabilities(config)
 capabilityEnabled(config, id)
 createStudioKernel(input?, options?)
-new StudioKernel(config, {workdir?, assetsDirectory?, now?, emit?})
-StudioRuntime.use(kernel) / StudioRuntime.require()
+new StudioKernel(config, {auth?, database?, inspectors?, agents?, debug?, metrics?, storage?, store?, resources?, pipelines?, manifest?, seeds?, ...})
+kernel.registerResource({resource, handlers?, sensitiveFields?})
+kernel.registerSeed(definition)
+kernel.setPipelines(pipelines)
+kernel.services.architecture.map(principal, options) / diagram / html / summary / export
 kernel.health()
-kernel.emit(name, payload, context?)
-StudioPlugin
-studioHealth(kernel?)
-StudioCliService
+createStudioFetchHandler(kernel)
+startStudioServer(kernel, {port?, host?})
+createMcpServer(services)
+createGraphqlResolvers(services)
+buildOpenApiDocument(basePath?)
 ```
+
+## HTTP API
+
+Mounted under `{basePath}/api`. Public: `GET /health`, `GET /hub/health`. All other routes require `Authorization: Bearer <token>`.
+
+- Session: `GET /session`, `GET /capabilities`, `GET /manifest`, `GET /summary`
+- CRUD: `GET /resources`, `GET /resources/:module/:resource`, `GET|POST /resources/:module/:resource/items`, `GET|PATCH|DELETE .../items/:id`, `POST .../export`
+- Playground: `POST /playground/run`, `GET /playground/runs`
+- Inspectors: `GET /inspectors/queues`, `GET /inspectors/queues/:queue/jobs`, `GET /inspectors/jobs/:id`, `POST /inspectors/jobs/:id/replay`, `GET /inspectors/events`, `GET /inspectors/outbox`
+- Agents: `GET /agents/runs`, `GET /agents/runs/:id`, `POST /agents/runs/:id/replay`, `POST /agents/runs/:id/approve`
+- Pipelines: `GET /pipelines/{manifest,routes,routes/:routeId/pipeline,routes/:routeId/timeline,graph,plugins,ecosystem}`
+- Architecture: `GET /architecture/{map,diagram,summary,export}` (export formats `html`, `json`, `diagram`)
+- Debug: `GET /debug/requests`, `GET /debug/requests/:id`, `GET /debug/explain/:id`, `POST /debug/replay/:id`, `GET /debug/logs/stream`
+- Observability: `GET /observability/{summary,metrics,storage,logs/stream,metrics/stream}`
+- Database: `GET /database/schema`, `GET /database/tables/:table/rows`, `POST /database/{query,explain,export}`
+- Seeds: `GET /seeds`, `POST /seeds/:id/apply`
+- Hub: `GET /hub/health`, `GET /hub/summary`, `GET /hub/projects`
+- MCP bridge: `GET /mcp/tools`, `POST /mcp/call`
+- GraphQL: `POST /graphql`
 
 ## CLI
 
 ```bash
 raiton studio init [--base-path /studio] [--capabilities crud,inspectors] [--dry-run] [--force]
-raiton studio doctor [--json]
+raiton studio doctor [--json] [--ci]
 raiton studio capabilities [--json]
 raiton studio serve [--port 5711] [--host 127.0.0.1] [--json]
+raiton studio seed --pack <id> [--environment <name>] [--dry-run] [--confirm] [--json]
+raiton studio hub [--force] [--json]
+raiton studio map [--out reports/architecture.html] [--format html|json|diagram] [--title "..."] [--root source] [--actor id] [--json]
 ```
 
-Exit codes: `0` success, `1` usage/refusal, `2` configuration or runtime failure.
+Exit codes: `0` success, `1` usage/refusal, `2` configuration/runtime failure.
 
-## Rules
+## MCP tools
 
-- A disabled capability mounts no route, command, MCP tool or UI view.
-- Fail closed on unknown configuration, missing dependency, incomplete adapter or incompatible contract.
-- One handler per action; every surface delegates to it.
-- No secret in logs, events, errors, audit contexts or fixtures.
-- Same-origin, strict CSP, no iframe, no CORS, configurable base path.
-- English documentation is the default; French translation ships in the same commit.
+`studio.resources`, `studio.query`, `studio.inspect`, `studio.playground`, `studio.pipeline`, `studio.architecture`, `studio.observe`, `studio.database`, `studio.replay`. Each declares scopes, input schema, audit and rate limits; input never grants scopes; disabled capabilities refuse with `STUDIO_CAPABILITY_DISABLED`.
+
+## Docs
+
+- `docs/installation.md` / `.fr.md`
+- `docs/configuration.md` / `.fr.md`
+- `docs/security.md` / `.fr.md`
+- `docs/database.md` / `.fr.md`
+- `docs/observability.md` / `.fr.md`
+- `docs/hub.md` / `.fr.md`
+- `docs/architecture.md` / `.fr.md`
+- `docs/migration.md` / `.fr.md`
+- `docs/errors.md` / `.fr.md`
+- `docs/development.md` / `.fr.md`
+
+## Tests
+
+`bun run typecheck`, `bun run typecheck:ui`, `bun test ./tests`, `bun run test:ui`, `bun run build:ui`, `bun run check:size`.

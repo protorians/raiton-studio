@@ -6,7 +6,7 @@
  */
 
 export const STUDIO_NAME = "@raiton/studio"
-export const STUDIO_VERSION = "0.1.0"
+export const STUDIO_VERSION = "0.1.0-beta.2"
 export const CONTRACT_VERSION = "1.0.0"
 export const CONFIG_VERSION = 1
 export const CONFIG_FILE = "raiton-studio.config.json"
@@ -23,6 +23,7 @@ export const CAPABILITIES = [
   "observability",
   "database",
   "hub",
+  "architecture",
 ] as const
 
 export type StudioCapabilityId = (typeof CAPABILITIES)[number]
@@ -45,6 +46,7 @@ export interface StudioCapabilityConfig {
   observability: boolean
   database: boolean
   hub: boolean
+  architecture: boolean
 }
 
 export type StudioCapabilityFlag = keyof StudioCapabilityConfig
@@ -61,6 +63,7 @@ export const CAPABILITY_FLAGS: Record<StudioCapabilityId, StudioCapabilityFlag> 
   observability: "observability",
   database: "database",
   hub: "hub",
+  architecture: "architecture",
 }
 
 export interface StudioCapabilityDefinition {
@@ -134,7 +137,7 @@ export const CAPABILITY_DEFINITIONS: readonly StudioCapabilityDefinition[] = [
     flag: "pipelines",
     label: "Contract and request pipelines",
     requires: ["crud"],
-    implemented: false,
+    implemented: true,
     aliases: ["graph", "routes"],
   },
   {
@@ -143,7 +146,7 @@ export const CAPABILITY_DEFINITIONS: readonly StudioCapabilityDefinition[] = [
     flag: "debugTools",
     label: "Visual debug tools",
     requires: ["crud"],
-    implemented: false,
+    implemented: true,
     aliases: ["debugTools", "debug_tools", "debug"],
   },
   {
@@ -152,7 +155,7 @@ export const CAPABILITY_DEFINITIONS: readonly StudioCapabilityDefinition[] = [
     flag: "observability",
     label: "In-memory observability",
     requires: ["crud"],
-    implemented: false,
+    implemented: true,
     aliases: ["metrics", "performance"],
   },
   {
@@ -161,7 +164,7 @@ export const CAPABILITY_DEFINITIONS: readonly StudioCapabilityDefinition[] = [
     flag: "database",
     label: "Project database explorer",
     requires: ["crud"],
-    implemented: false,
+    implemented: true,
     aliases: ["sql", "db"],
   },
   {
@@ -170,8 +173,17 @@ export const CAPABILITY_DEFINITIONS: readonly StudioCapabilityDefinition[] = [
     flag: "hub",
     label: "Multi-project hub",
     requires: [],
-    implemented: false,
+    implemented: true,
     aliases: ["projects", "catalog"],
+  },
+  {
+    id: "architecture",
+    code: "architecture",
+    flag: "architecture",
+    label: "Architecture map",
+    requires: [],
+    implemented: true,
+    aliases: ["architecture-map", "archify", "mapper", "map", "arch"],
   },
 ]
 
@@ -213,6 +225,11 @@ export interface StudioDebugConfig {
   baseUrl: string | null
 }
 
+export interface StudioArchitectureConfig {
+  rootDir: string
+  maxFiles: number
+}
+
 export interface StudioUiConfig {
   defaultLocale: StudioLocale
   locales: StudioLocale[]
@@ -234,6 +251,7 @@ export interface StudioConfig {
   observability: StudioObservabilityConfig
   database: StudioDatabaseConfig
   debug: StudioDebugConfig
+  architecture: StudioArchitectureConfig
   ui: StudioUiConfig
   assets: StudioAssetsConfig
 }
@@ -246,6 +264,7 @@ export interface StudioConfigInput {
   observability?: Partial<StudioObservabilityConfig>
   database?: Partial<StudioDatabaseConfig>
   debug?: Partial<StudioDebugConfig>
+  architecture?: Partial<StudioArchitectureConfig>
   ui?: Partial<Omit<StudioUiConfig, "locales">> & {locales?: StudioLocale[]}
   assets?: Partial<StudioAssetsConfig>
 }
@@ -277,4 +296,409 @@ export interface StudioEventContext {
   tenantId?: string
   actorId?: string
   correlationId?: string
+}
+
+/** Stable permission scopes exposed by Studio. */
+export const STUDIO_SCOPES = {
+  read: "studio:read",
+  query: "studio:query",
+  inspect: "studio:inspect",
+  playground: "studio:playground",
+  replay: "studio:replay",
+  seed: "studio:seed",
+  admin: "studio:admin",
+  dbRead: "studio:db:read",
+  dbWrite: "studio:db:write",
+} as const
+
+export type StudioScope = (typeof STUDIO_SCOPES)[keyof typeof STUDIO_SCOPES]
+
+export const ALL_STUDIO_SCOPES: readonly StudioScope[] = Object.values(STUDIO_SCOPES)
+
+export interface StudioPrincipal {
+  actorId: string
+  tenantId?: string | null
+  scopes: readonly string[]
+  displayName?: string
+}
+
+export interface StudioSession {
+  actorId: string
+  tenantId: string | null
+  scopes: string[]
+  capabilities: StudioCapabilityId[]
+  locale: StudioLocale
+  basePath: string
+}
+
+export interface StudioFilter {
+  field: string
+  operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "in"
+  value: unknown
+}
+
+export interface StudioSort {
+  field: string
+  direction: "asc" | "desc"
+}
+
+export interface SavedView {
+  id: string
+  resourceId: string
+  name: string
+  columns: string[]
+  filters: StudioFilter[]
+  sort: StudioSort[]
+  ownerId: string
+  tenantId?: string | null
+  shared: boolean
+  createdAt: string
+}
+
+export interface ResourceAction {
+  name: string
+  kind: "list" | "read" | "create" | "update" | "delete" | "custom"
+  label?: string
+  scope?: string
+  handler?: string
+}
+
+export interface StudioResource {
+  id: string
+  module: string
+  name: string
+  label: string
+  readOnly: boolean
+  actions: ResourceAction[]
+  permissions: string[]
+  schema?: Record<string, any>
+}
+
+export interface StudioManifest {
+  schemaVersion: string
+  framework?: Record<string, unknown>
+  resources: StudioResource[]
+  routes: Array<Record<string, any>>
+  plugins: Array<Record<string, any>>
+  capabilities: StudioCapabilityId[]
+  contracts?: Record<string, unknown>
+  injection?: Record<string, unknown>
+  events?: string[]
+  cqrs?: Record<string, unknown>
+  queues?: string[]
+  hooks?: string[]
+}
+
+export interface InspectionSession {
+  id: string
+  kind: "queue" | "event" | "outbox" | "agent"
+  target: string
+  filters: StudioFilter[]
+  actorId: string
+  tenantId?: string | null
+  expiresAt: string
+}
+
+export interface PlaygroundRun {
+  id: string
+  kind: "command" | "query" | "route" | "mcp"
+  target: string
+  input: unknown
+  output?: unknown
+  status: "success" | "error" | "timeout"
+  durationMs: number
+  cost?: number
+  actorId: string
+  tenantId?: string | null
+  requestId: string
+  createdAt: string
+}
+
+export interface SeedRun {
+  id: string
+  packId: string
+  actorId: string
+  startedAt: string
+  finishedAt?: string
+  status: "running" | "success" | "error"
+  inserted: number
+  error?: string
+}
+
+export interface SeedPack {
+  id: string
+  version: string
+  environments: string[]
+  requires: string[]
+  checksum: string
+  lastRun?: SeedRun | null
+}
+
+export interface AdminAction {
+  id: string
+  actorId: string
+  tenantId?: string | null
+  action: string
+  target: string
+  before?: unknown
+  after?: unknown
+  decision: "allow" | "deny"
+  requestId: string
+  createdAt: string
+}
+
+export interface PipelineStep {
+  name: string
+  kind: "middleware" | "guard" | "validation" | "cache" | "handler" | "event" | "job"
+  durationMs?: number
+  source?: string
+  metadata?: Record<string, unknown>
+}
+
+export interface RoutePipeline {
+  routeId: string
+  controller: string
+  handler: string
+  source?: string
+  middleware: PipelineStep[]
+  guards: PipelineStep[]
+  validation: PipelineStep[]
+  cache?: PipelineStep
+  events: string[]
+  jobs: string[]
+  origin: "scan" | "bridge" | "package"
+}
+
+export interface TimelineStep {
+  name: string
+  kind: string
+  startMs: number
+  durationMs: number
+  status?: "ok" | "error" | "skipped"
+  detail?: string
+}
+
+export interface RequestTrace {
+  requestId: string
+  route: string
+  method?: string
+  status: number
+  durationMs: number
+  actorId?: string | null
+  tenantId?: string | null
+  correlationId?: string | null
+  timestamp?: string
+  requestBody?: unknown
+  responseBody?: unknown
+  timeline: TimelineStep[]
+  rootCause?: string
+  expected?: unknown
+  received?: unknown
+  actions?: string[]
+  replayable: boolean
+  redacted: boolean
+  errorCode?: string
+}
+
+export interface SchemaChange {
+  path: string
+  kind: "added" | "removed" | "changed"
+  before?: unknown
+  after?: unknown
+  breaking: boolean
+}
+
+export interface ContractDiff {
+  routeId: string
+  beforeHash: string
+  afterHash: string
+  breaking: boolean
+  changes: SchemaChange[]
+}
+
+export interface RouteMetric {
+  route: string
+  requests: number
+  errors: number
+  p50: number
+  p95: number
+  p99: number
+}
+
+export interface MetricsWindow {
+  timestamp: string
+  requestsTotal: number
+  requestsPerSecond: number
+  latencyP50: number
+  latencyP95: number
+  latencyP99: number
+  errorRate: number
+  saturation: number
+  routes: RouteMetric[]
+}
+
+export interface DatabaseSize {
+  table: string
+  bytes?: number
+  rows?: number
+}
+
+export interface QueueBacklog {
+  queue: string
+  waiting: number
+  active: number
+  failed: number
+  dlq: number
+}
+
+export interface CacheStats {
+  hits: number
+  misses: number
+  keys: number
+}
+
+export interface FileStorageStats {
+  files: number
+  bytes: number
+  quota?: number
+}
+
+export interface ProcessStats {
+  memoryBytes: number
+  cpuPercent: number
+  uptimeSeconds: number
+  diskFreeBytes?: number
+}
+
+export interface StorageSnapshot {
+  timestamp: string
+  database: DatabaseSize[]
+  queues: QueueBacklog[]
+  cache: CacheStats
+  files?: FileStorageStats
+  process: ProcessStats
+}
+
+export type DatabaseOrm = "prisma" | "drizzle" | "typeorm" | "kysely" | "sequelize" | "sql"
+
+export interface DatabaseColumn {
+  name: string
+  type: string
+  nullable: boolean
+  primaryKey?: boolean
+  unique?: boolean
+  default?: unknown
+  enumValues?: string[]
+}
+
+export interface ForeignKey {
+  column: string
+  referencesTable: string
+  referencesColumn: string
+}
+
+export interface DatabaseIndex {
+  name: string
+  columns: string[]
+  unique: boolean
+}
+
+export interface DatabaseTable {
+  name: string
+  columns: DatabaseColumn[]
+  primaryKey: string[]
+  foreignKeys: ForeignKey[]
+  indexes: DatabaseIndex[]
+  rowCount?: number
+  sizeBytes?: number
+  maskedColumns?: string[]
+}
+
+export interface DatabaseInspection {
+  orm: DatabaseOrm
+  connectionEnv: string
+  dialect: "sqlite" | "postgres" | "mysql" | "other"
+  schema?: string | null
+  tables: DatabaseTable[]
+  inspectedAt: string
+}
+
+export interface DatabaseQueryAudit {
+  id: string
+  actorId: string
+  tenantId?: string | null
+  sqlHash: string
+  sqlPreview: string
+  mode: "read" | "write"
+  decision: "allow" | "deny"
+  durationMs: number
+  rowCount: number
+  createdAt: string
+}
+
+export interface ProjectRegistryEntry {
+  id: string
+  name: string
+  url: string
+  environment: string
+  tokenEnv?: string
+  tags: string[]
+}
+
+export interface ProjectSummary {
+  project: string
+  environment: string
+  studioVersion: string
+  raitonVersion: string
+  capabilities: string[]
+  health: "ok" | "degraded" | "down"
+  lastSeen?: string | null
+}
+
+export interface QueueInfo {
+  name: string
+  waiting: number
+  active: number
+  completed: number
+  failed: number
+  dlq: number
+}
+
+export interface JobRecord {
+  id: string
+  queue: string
+  name: string
+  status: "waiting" | "active" | "completed" | "failed" | "dead-lettered"
+  attempts: number
+  maxAttempts: number
+  payload?: unknown
+  error?: string
+  idempotencyKey?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface EventRecord {
+  id: string
+  name: string
+  payload?: unknown
+  tenantId?: string | null
+  actorId?: string | null
+  consumers?: string[]
+  outboxStatus?: "pending" | "published" | "failed"
+  createdAt: string
+}
+
+export interface AgentRun {
+  id: string
+  agentId: string
+  status: "running" | "completed" | "failed" | "awaiting-approval"
+  input?: unknown
+  output?: unknown
+  tools?: Array<Record<string, unknown>>
+  timeline?: TimelineStep[]
+  cost?: number
+  approvals?: Array<Record<string, unknown>>
+  startedAt: string
+  finishedAt?: string
 }

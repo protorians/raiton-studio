@@ -2,11 +2,14 @@ import {afterEach, describe, expect, it} from "bun:test"
 import fs from "node:fs"
 import path from "node:path"
 import {
+  DEFAULT_ASSETS_DIRECTORY,
   DEFAULT_STUDIO_CAPABILITIES,
   enabledCapabilities,
   loadStudioConfig,
   normalizeBasePath,
+  resolveAssetsDirectory,
   resolveStudioConfig,
+  SHIPPED_ASSETS_DIRECTORY,
   writeStudioConfig,
 } from "../source/config.ts"
 import {STUDIO_ERRORS, StudioError} from "../source/errors.ts"
@@ -101,5 +104,29 @@ describe("Studio configuration", () => {
     directories.push(directory)
     fs.writeFileSync(path.join(directory, "raiton-studio.config.json"), "{not json", "utf8")
     expectStudioError(() => loadStudioConfig(directory), STUDIO_ERRORS.CONFIG_INVALID.code)
+  })
+
+  it("falls back to the SPA shipped in the package for the default assets directory", () => {
+    const directory = tempDir()
+    directories.push(directory)
+    const config = resolveStudioConfig({})
+    expect(config.assets.directory).toBe(DEFAULT_ASSETS_DIRECTORY)
+    expect(resolveAssetsDirectory(config, directory)).toBe(SHIPPED_ASSETS_DIRECTORY)
+  })
+
+  it("prefers a project-local UI build over the shipped SPA", () => {
+    const directory = tempDir()
+    directories.push(directory)
+    const local = path.join(directory, DEFAULT_ASSETS_DIRECTORY)
+    fs.mkdirSync(local, {recursive: true})
+    fs.writeFileSync(path.join(local, "index.html"), "<!doctype html>", "utf8")
+    expect(resolveAssetsDirectory(resolveStudioConfig({}), directory)).toBe(local)
+  })
+
+  it("keeps a custom relative assets directory even when it does not exist", () => {
+    const directory = tempDir()
+    directories.push(directory)
+    const config = resolveStudioConfig({assets: {directory: "./custom-ui"}})
+    expect(resolveAssetsDirectory(config, directory)).toBe(path.join(directory, "custom-ui"))
   })
 })

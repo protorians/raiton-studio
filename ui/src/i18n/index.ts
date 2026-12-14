@@ -9,7 +9,7 @@ export const LOCALES = ["en", "zh-CN", "hi", "es", "fr"] as const
 export type StudioLocale = (typeof LOCALES)[number]
 export type StudioMessageKey = keyof typeof en
 
-const CATALOGS: Record<StudioLocale, Partial<Record<StudioMessageKey, string>>> = {
+export const CATALOGS: Record<StudioLocale, Record<StudioMessageKey, string>> = {
   en,
   "zh-CN": zhCN,
   hi,
@@ -19,8 +19,14 @@ const CATALOGS: Record<StudioLocale, Partial<Record<StudioMessageKey, string>>> 
 
 export const DEFAULT_LOCALE: StudioLocale = "en"
 
-export function t(locale: StudioLocale, key: StudioMessageKey): string {
-  return CATALOGS[locale]?.[key] ?? en[key] ?? key
+export function t(locale: StudioLocale, key: StudioMessageKey, params?: Record<string, string | number>): string {
+  let message = CATALOGS[locale]?.[key] ?? en[key] ?? key
+  if (params) {
+    for (const [name, value] of Object.entries(params)) {
+      message = message.replace(new RegExp(`\\{${name}\\}`, "g"), String(value))
+    }
+  }
+  return message
 }
 
 export function normalizeLocale(input?: string | null): StudioLocale {

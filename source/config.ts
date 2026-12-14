@@ -21,6 +21,16 @@ import {
 export const DEFAULT_BASE_PATH = "/studio"
 export const DEFAULT_ASSETS_DIRECTORY = "dist/ui"
 
+/**
+ * Built UI assets shipped inside the npm package.
+ *
+ * `dist/ui` is the only built artifact: it is produced from `ui/` before
+ * publishing and installed next to this source file. Consumers never have to
+ * build the SPA themselves, and contributors run `bun run build:ui` in the
+ * package repository.
+ */
+export const SHIPPED_ASSETS_DIRECTORY = path.resolve(import.meta.dir, "..", DEFAULT_ASSETS_DIRECTORY)
+
 export const DEFAULT_STUDIO_CAPABILITIES: StudioCapabilityConfig = {
   crud: true,
   dataExplorer: true,
@@ -33,6 +43,7 @@ export const DEFAULT_STUDIO_CAPABILITIES: StudioCapabilityConfig = {
   observability: false,
   database: false,
   hub: false,
+  architecture: false,
 }
 
 export function defaultStudioConfig(env: NodeJS.ProcessEnv = process.env): StudioConfig {
@@ -53,6 +64,7 @@ export function defaultStudioConfig(env: NodeJS.ProcessEnv = process.env): Studi
       timeoutMs: 5_000,
     },
     debug: {baseUrl: null},
+    architecture: {rootDir: ".", maxFiles: 4_000},
     ui: {
       defaultLocale: "en",
       locales: [...LOCALES],
@@ -224,6 +236,22 @@ export function resolveStudioConfig(
     }
   }
 
+  const architecture = mergeDefined(defaults.architecture, input.architecture)
+  if (
+    typeof architecture.rootDir !== "string" ||
+    !architecture.rootDir.trim() ||
+    architecture.rootDir.includes("\0") ||
+    architecture.rootDir.includes("\\") ||
+    path.isAbsolute(architecture.rootDir)
+  ) {
+    invalid("architecture.rootDir", architecture.rootDir, "Expected a relative directory inside the project.")
+  }
+  const rootSegments = architecture.rootDir.replace(/\\/g, "/").split("/")
+  if (rootSegments.some((segment) => segment === "..")) {
+    invalid("architecture.rootDir", architecture.rootDir, "The directory cannot escape the project root.")
+  }
+  assertInteger(architecture.maxFiles, "architecture.maxFiles", 1, 100_000)
+
   const ui = mergeDefined(defaults.ui, input.ui)
   if (!Array.isArray(ui.locales) || ui.locales.length === 0) invalid("ui.locales", ui.locales)
   const locales: StudioLocale[] = []
@@ -248,15 +276,28 @@ export function resolveStudioConfig(
     observability,
     database,
     debug,
+    architecture: {rootDir: architecture.rootDir, maxFiles: architecture.maxFiles},
     ui: {defaultLocale: ui.defaultLocale, locales},
     assets: {directory: assets.directory},
   }
 }
 
 export function resolveAssetsDirectory(config: StudioConfig, workdir: string = process.cwd()): string {
-  return path.isAbsolute(config.assets.directory)
-    ? config.assets.directory
-    : path.resolve(workdir, config.assets.directory)
+  if (path.isAbsolute(config.assets.directory)) return config.assets.directory
+
+  const resolved = path.resolve(workdir, config.assets.directory)
+  if (hasBuiltAssets(resolved)) return resolved
+
+  // The default value is the package's own build output. When the working
+  // directory has no custom build, fall back to the SPA shipped in the npm
+  // package instead of reporting the consumer's project as broken.
+  if (config.assets.directory === DEFAULT_ASSETS_DIRECTORY) return SHIPPED_ASSETS_DIRECTORY
+
+  return resolved
+}
+
+function hasBuiltAssets(directory: string): boolean {
+  return fs.existsSync(path.join(directory, "index.html"))
 }
 
 export function loadStudioConfig(workdir: string = process.cwd(), env: NodeJS.ProcessEnv = process.env): StudioConfig {

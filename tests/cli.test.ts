@@ -2,6 +2,7 @@ import {afterEach, describe, expect, it} from "bun:test"
 import fs from "node:fs"
 import path from "node:path"
 import {StudioCliService} from "../source/cli/service.ts"
+import {resolveStudioConfig, writeStudioConfig} from "../source/config.ts"
 import {STUDIO_ERRORS} from "../source/errors.ts"
 import {cleanup, tempDir} from "./helpers.ts"
 
@@ -33,9 +34,9 @@ describe("Studio CLI service", () => {
     expect(fs.existsSync(path.join(directory, "raiton-studio.config.json"))).toBe(false)
   })
 
-  it("reports a degraded but healthy installation when UI assets are absent", async () => {
-    const {cli} = service()
-    await cli.init({force: true})
+  it("reports a degraded installation when the configured assets are absent", async () => {
+    const {directory, cli} = service()
+    writeStudioConfig(directory, resolveStudioConfig({assets: {directory: "./missing-ui"}}))
     const result = await cli.doctor({})
     expect(result.code).toBe(0)
     expect((result.data as any).status).toBe("degraded")
@@ -48,7 +49,7 @@ describe("Studio CLI service", () => {
     expect(result.code).toBe(0)
     const entries = result.data as Array<{id: string; enabled: boolean; implemented: boolean}>
     expect(entries.find((entry) => entry.id === "crud")?.enabled).toBe(true)
-    expect(entries.find((entry) => entry.id === "pipelines")?.implemented).toBe(false)
+    expect(entries.find((entry) => entry.id === "pipelines")?.implemented).toBe(true)
   })
 
   it("returns a stable error code for an invalid base path", async () => {

@@ -1,6 +1,6 @@
 {
   "name": "@raiton/studio",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.3",
   "description": "Contract-driven back office and developer console for the Raiton framework: generated CRUD, data explorer, queue and event inspectors, playground and agent console.",
   "repository": {
     "type": "git",
@@ -46,14 +46,15 @@
     "examples"
   ],
   "scripts": {
-    "test": "bun test tests",
+    "test": "bun test ./tests",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "typecheck:ui": "tsc --noEmit -p ui/tsconfig.json",
     "test:ui": "vitest run --config ui/vitest.config.ts",
     "build:ui": "vite build --config ui/vite.config.ts",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "prepack": "bun run build:ui"
+    "prepack": "bun run build:ui",
+    "check:size": "bun run scripts/check-size.ts"
   },
   "dependencies": {
     "commander": "^14.0.2",
@@ -69,7 +70,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "happy-dom": "^21.0.4",
-    "raiton": "^6.20.1-beta.42",
+    "raiton": "^6.22.0-beta.48",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
@@ -90,7 +91,7 @@
     "@raiton/notify": "^0.1.0-beta.1",
     "@raiton/storage": "^0.1.0-beta.1",
     "@raiton/vault": "^0.0.1",
-    "raiton": "^6.20.1-beta.42"
+    "raiton": "^6.22.0-beta.48"
   },
   "peerDependenciesMeta": {
     "@raiton/agents": {

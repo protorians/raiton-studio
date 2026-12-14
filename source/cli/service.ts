@@ -1,5 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
+import {MemoryDatabaseAdapter} from "../adapters/memory/database.ts"
 import {
   enabledCapabilities,
   loadStudioConfig,
@@ -9,8 +10,13 @@ import {
   writeStudioConfig,
 } from "../config.ts"
 import {STUDIO_ERRORS, StudioError, toStudioError} from "../errors.ts"
+import {type StudioServerHandle, startStudioServer} from "../http/server.ts"
 import {StudioKernel, StudioRuntime} from "../kernel.ts"
+import {renderArchitectureHtml} from "../services/architecture-render.ts"
+import {runDiagnostics} from "../services/diagnostics.ts"
+import {detectProjectOrm} from "../services/orm-detection.ts"
 import {
+  ALL_STUDIO_SCOPES,
   CAPABILITY_DEFINITIONS,
   CAPABILITY_FLAGS,
   CONFIG_FILE,
@@ -18,6 +24,7 @@ import {
   type StudioCapabilityConfig,
   type StudioCapabilityId,
   type StudioConfigInput,
+  type StudioPrincipal,
 } from "../types.ts"
 
 export interface CliResult {
@@ -31,6 +38,7 @@ export interface ServeHandle {
   host: string
   url: string
   basePath: string
+  stop?: () => void
 }
 
 function splitList(value: unknown): string[] | undefined {
@@ -61,57 +69,8 @@ function capabilitiesFromList(values: string[]): Partial<StudioCapabilityConfig>
   return capabilities
 }
 
-function securityHeaders(): Record<string, string> {
-  return {
-    "Content-Security-Policy": [
-      "default-src 'self'",
-      "script-src 'self'",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data:",
-      "font-src 'self' data:",
-      "connect-src 'self'",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join("; "),
-    "X-Frame-Options": "DENY",
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "Cross-Origin-Opener-Policy": "same-origin",
-    "Cross-Origin-Resource-Policy": "same-origin",
-  }
-}
-
-const CONTENT_TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".map": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".ico": "image/x-icon",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".txt": "text/plain; charset=utf-8",
-}
-
-function missingAssetsPage(basePath: string): string {
-  return `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Studio assets missing</title></head>
-<body>
-  <main>
-    <h1>Studio UI assets are missing</h1>
-    <p>Build the UI with <code>bun run build:ui</code> from the package, then restart Studio.</p>
-    <p>Expected route: <code>${basePath}</code></p>
-  </main>
-</body>
-</html>`
+function cliPrincipal(actorId = "cli"): StudioPrincipal {
+  return {actorId, tenantId: null, scopes: [...ALL_STUDIO_SCOPES]}
 }
 
 export class StudioCliService {
@@ -121,11 +80,62 @@ export class StudioCliService {
     return loadStudioConfig(this.workdir)
   }
 
-  async kernel(input?: StudioConfigInput): Promise<StudioKernel> {
+  async kernel(input?: StudioConfigInput, options: {database?: boolean} = {}): Promise<StudioKernel> {
     const config = resolveStudioConfig(input ?? (await this.config()))
-    const kernel = new StudioKernel(config, {workdir: this.workdir})
+    const detected = await detectProjectOrm()
+    const database =
+      options.database === false
+        ? null
+        : new MemoryDatabaseAdapter({
+            orm: detected.orm ?? "sql",
+            connectionEnv: detected.connectionEnv,
+            dialect: detected.dialect,
+            tables: [],
+            rows: {},
+          })
+    const kernel = new StudioKernel(config, {
+      workdir: this.workdir,
+      database,
+      architectureManifest: async () => {
+        try {
+          const {generateManifest} = await import("raiton/manifest")
+          return generateManifest({workdir: this.workdir, refresh: true}) as unknown as Record<string, any>
+        } catch {
+          return null
+        }
+      },
+    })
+    this.loadDeclarativeSeeds(kernel)
     StudioRuntime.use(kernel)
     return kernel
+  }
+
+  private loadDeclarativeSeeds(kernel: StudioKernel): void {
+    const file = path.resolve(this.workdir, "studio.seeds.json")
+    if (!fs.existsSync(file)) return
+    try {
+      const raw = JSON.parse(fs.readFileSync(file, "utf8")) as {packs?: Array<Record<string, any>>}
+      const packs = Array.isArray(raw.packs) ? raw.packs : []
+      for (const pack of packs) {
+        if (typeof pack.id !== "string" || !pack.id) continue
+        kernel.registerSeed({
+          pack: {
+            id: pack.id,
+            version: typeof pack.version === "string" ? pack.version : "1.0.0",
+            environments: Array.isArray(pack.environments) ? pack.environments.map(String) : ["development", "test"],
+            requires: Array.isArray(pack.requires) ? pack.requires.map(String) : [],
+            checksum: typeof pack.checksum === "string" ? pack.checksum : `${pack.id}@${pack.version ?? "1.0.0"}`,
+            lastRun: null,
+          },
+          apply: () => ({inserted: Array.isArray(pack.records) ? pack.records.length : 0}),
+        })
+      }
+    } catch (error) {
+      throw new StudioError(STUDIO_ERRORS.CONFIG_INVALID, {
+        file: "studio.seeds.json",
+        message: error instanceof Error ? error.message : String(error),
+      })
+    }
   }
 
   async init(options: Record<string, any> = {}): Promise<CliResult> {
@@ -141,6 +151,13 @@ export class StudioCliService {
         dryRun: Boolean(options.dryRun),
       })
       const assets = resolveAssetsDirectory(config, this.workdir)
+      const migrationPlan = [
+        {
+          id: "001",
+          name: "studio-foundation",
+          pending: false,
+        },
+      ]
       return {
         code: 0,
         message: options.dryRun
@@ -151,6 +168,8 @@ export class StudioCliService {
           basePath: config.basePath,
           capabilities: enabledCapabilities(config),
           assets: {directory: assets, available: fs.existsSync(path.join(assets, "index.html"))},
+          migrations: migrationPlan,
+          adapter: {name: "memory", version: STUDIO_VERSION},
           files: options.dryRun ? [] : [target],
           dryRun: Boolean(options.dryRun),
         },
@@ -164,14 +183,23 @@ export class StudioCliService {
     try {
       const kernel = await this.kernel()
       const health = await kernel.health()
-      const failed = health.checks.filter((check) => check.status === "fail")
+      const diagnostics = runDiagnostics({
+        health,
+        environment: kernel.services.environment,
+        adapter: {name: "memory", version: STUDIO_VERSION},
+      })
       return {
-        code: failed.length === 0 ? 0 : 2,
-        message:
-          failed.length === 0
-            ? `Studio is ${health.status} (${health.capabilities.length} capability(ies) enabled).`
-            : `Diagnostic failed: ${failed.map((check) => check.name).join(", ")}.`,
-        data: health,
+        code: diagnostics.healthy ? 0 : 2,
+        message: diagnostics.healthy
+          ? `Studio is ${diagnostics.status} (${diagnostics.activeCapabilities.length} capability(ies) enabled).`
+          : `Diagnostic failed: ${diagnostics.checks
+              .filter((check) => check.status === "fail")
+              .map((check) => check.name)
+              .join(", ")}.`,
+        data: {
+          ...health,
+          diagnostics,
+        },
       }
     } catch (error) {
       return failure(error)
@@ -198,95 +226,17 @@ export class StudioCliService {
 
   async serve(options: Record<string, any> = {}): Promise<CliResult> {
     try {
-      const config = await this.config()
-      const kernel = new StudioKernel(config, {workdir: this.workdir})
-      StudioRuntime.use(kernel)
-      const port = options.port === undefined ? 5711 : Number(options.port)
-      if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-        throw new StudioError(STUDIO_ERRORS.CONFIG_INVALID, {field: "port", value: options.port})
-      }
-      const host = String(options.host ?? "127.0.0.1")
-      const assetsDirectory = resolveAssetsDirectory(config, this.workdir)
-      const basePath = config.basePath
-
-      const serveAsset = (relative: string): Response => {
-        const root = path.resolve(assetsDirectory)
-        const requested = path.resolve(root, relative || "index.html")
-        if (requested !== root && !requested.startsWith(`${root}${path.sep}`)) {
-          return new Response("Forbidden", {status: 403, headers: securityHeaders()})
-        }
-        let target = requested
-        if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) target = path.join(root, "index.html")
-        if (!fs.existsSync(target)) {
-          return new Response(missingAssetsPage(basePath), {
-            status: 503,
-            headers: {"Content-Type": "text/html; charset=utf-8", ...securityHeaders()},
-          })
-        }
-        const extension = path.extname(target).toLowerCase()
-        const indexFile = path.join(root, "index.html")
-        const immutable = target !== indexFile
-        const headers = {
-          "Content-Type": CONTENT_TYPES[extension] ?? "application/octet-stream",
-          "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
-          ...securityHeaders(),
-        }
-        if (target === indexFile) {
-          // Injecting <base> keeps deep links and lazy chunks relative to the
-          // configured base path without rebuilding the SPA.
-          const html = fs.readFileSync(target, "utf8")
-          const baseHref = basePath === "/" ? "/" : `${basePath}/`
-          const tag = `<base href="${baseHref}">`
-          const injected = /<head>/i.test(html) ? html.replace(/<head>/i, `<head>${tag}`) : `${tag}${html}`
-          return new Response(injected, {headers})
-        }
-        return new Response(Bun.file(target), {headers})
-      }
-
-      const server = Bun.serve({
-        port,
-        hostname: host,
-        development: false,
-        fetch: async (request) => {
-          const url = new URL(request.url)
-          if (request.method !== "GET" && request.method !== "HEAD") {
-            return new Response("Method not allowed", {
-              status: 405,
-              headers: {"Content-Type": "text/plain; charset=utf-8", ...securityHeaders()},
-            })
-          }
-          let pathname: string
-          try {
-            pathname = decodeURIComponent(url.pathname)
-          } catch {
-            return new Response("Bad request", {status: 400, headers: securityHeaders()})
-          }
-          if (pathname !== basePath && !pathname.startsWith(`${basePath}/`)) {
-            return new Response(`Not found. Studio is mounted at ${basePath}.`, {
-              status: 404,
-              headers: {"Content-Type": "text/plain; charset=utf-8", ...securityHeaders()},
-            })
-          }
-          const relative = pathname.slice(basePath.length).replace(/^\/+/, "")
-          if (relative === "api/health" || relative === "api/health/") {
-            return new Response(JSON.stringify(await kernel.health()), {
-              status: 200,
-              headers: {
-                "Content-Type": "application/json; charset=utf-8",
-                "Cache-Control": "no-store",
-                ...securityHeaders(),
-              },
-            })
-          }
-          return serveAsset(relative)
-        },
+      const kernel = await this.kernel()
+      const handle = startStudioServer(kernel, {
+        port: options.port === undefined ? 5711 : Number(options.port),
+        host: options.host === undefined ? "127.0.0.1" : String(options.host),
       })
-
       const data: ServeHandle = {
-        port: server.port ?? port,
-        host,
-        url: `http://${host}:${server.port ?? port}${basePath}`,
-        basePath,
+        port: handle.port,
+        host: handle.host,
+        url: handle.url,
+        basePath: handle.basePath,
+        stop: handle.stop,
       }
       return {
         code: 0,
@@ -294,9 +244,136 @@ export class StudioCliService {
         data,
       }
     } catch (error) {
-      if (error instanceof Error && /EADDRINUSE|address already in use/i.test(error.message)) {
-        return failure(new StudioError(STUDIO_ERRORS.PORT_IN_USE, {message: error.message}))
+      return failure(error)
+    }
+  }
+
+  async seed(options: Record<string, any> = {}): Promise<CliResult> {
+    try {
+      const kernel = await this.kernel()
+      const pack = options.pack ?? options.id
+      if (!pack) {
+        return {
+          code: 1,
+          message: "A seed pack is required (--pack <id>).",
+        }
       }
+      const result = await kernel.services.seeds.apply(
+        String(pack),
+        {
+          confirmation: Boolean(options.confirm) || Boolean(options.confirmation),
+          environment: options.environment ? String(options.environment) : undefined,
+          dryRun: Boolean(options.dryRun),
+        },
+        cliPrincipal(options.actor ? String(options.actor) : "cli"),
+      )
+      return {
+        code: 0,
+        message: `${result.dryRun ? "Dry-run" : "Applied"} seed pack ${pack} (${result.inserted} record(s)).`,
+        data: result,
+      }
+    } catch (error) {
+      return failure(error)
+    }
+  }
+
+  async map(options: Record<string, any> = {}): Promise<CliResult> {
+    try {
+      const kernel = await this.kernel()
+      if (!kernel.config.capabilities.architecture) {
+        throw new StudioError(STUDIO_ERRORS.CAPABILITY_DISABLED, {capability: "architecture"})
+      }
+      const principal = cliPrincipal(options.actor ? String(options.actor) : "cli")
+      const format = String(options.format ?? "html").toLowerCase()
+      if (!["html", "json", "diagram"].includes(format)) {
+        throw new StudioError(STUDIO_ERRORS.VALIDATION, {
+          field: "format",
+          value: format,
+          hint: "Expected html, json or diagram.",
+        })
+      }
+      const rootDir = options.root ? String(options.root) : undefined
+      const title = options.title ? String(options.title) : undefined
+      const outputDefault =
+        format === "html"
+          ? "architecture-map.html"
+          : format === "diagram"
+            ? "architecture.diagram.json"
+            : "architecture-map.json"
+      const relativeOutput = options.out ? String(options.out) : outputDefault
+      const outputPath = path.resolve(this.workdir, relativeOutput)
+      const base = path.resolve(this.workdir)
+      if (outputPath !== base && !outputPath.startsWith(`${base}${path.sep}`)) {
+        throw new StudioError(STUDIO_ERRORS.VALIDATION, {
+          field: "out",
+          value: relativeOutput,
+          hint: "The output path must stay inside the project directory.",
+        })
+      }
+      const graph = await kernel.services.architecture.map(principal, {title, rootDir})
+      let content: string
+      if (format === "html") {
+        content = renderArchitectureHtml(graph, {
+          title,
+          output: path.basename(outputPath),
+        })
+        await kernel.services.audit.record({
+          action: "architecture.export",
+          target: "html",
+          actorId: principal.actorId,
+          after: {format, nodes: graph.stats.nodes, edges: graph.stats.edges, source: graph.source},
+        })
+      } else if (format === "diagram") {
+        content = `${JSON.stringify(
+          await kernel.services.architecture.diagram(principal, {title, rootDir, output: path.basename(outputPath)}),
+          null,
+          2,
+        )}\n`
+        await kernel.services.audit.record({
+          action: "architecture.export",
+          target: "diagram",
+          actorId: principal.actorId,
+          after: {format, nodes: graph.stats.nodes, edges: graph.stats.edges, source: graph.source},
+        })
+      } else {
+        content = `${JSON.stringify(graph, null, 2)}\n`
+        await kernel.services.audit.record({
+          action: "architecture.export",
+          target: "json",
+          actorId: principal.actorId,
+          after: {format, nodes: graph.stats.nodes, edges: graph.stats.edges, source: graph.source},
+        })
+      }
+      fs.mkdirSync(path.dirname(outputPath), {recursive: true})
+      fs.writeFileSync(outputPath, content, "utf8")
+      const relative = path.relative(this.workdir, outputPath).split(path.sep).join("/")
+      return {
+        code: 0,
+        message: `Architecture map written to ${relative} (${graph.stats.nodes} node(s), ${graph.stats.edges} edge(s)).`,
+        data: {
+          format,
+          output: relative,
+          stats: graph.stats,
+          source: graph.source,
+          title: graph.title,
+          warnings: graph.warnings,
+        },
+      }
+    } catch (error) {
+      return failure(error)
+    }
+  }
+
+  async hub(options: Record<string, any> = {}): Promise<CliResult> {
+    try {
+      const kernel = await this.kernel()
+      const summary = await kernel.services.hubHealth.summary(Boolean(options.force))
+      return {
+        code: 0,
+        message: `${summary.length} project(s) registered.`,
+        data: {projects: summary},
+      }
+    } catch (error) {
       return failure(error)
     }
   }

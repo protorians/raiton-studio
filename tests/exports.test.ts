@@ -4,13 +4,13 @@ import * as studio from "../source/index.ts"
 describe("@raiton/studio public exports", () => {
   it("exposes the version and contract metadata", () => {
     expect(studio.STUDIO_NAME).toBe("@raiton/studio")
-    expect(studio.STUDIO_VERSION).toBe("0.1.0")
+    expect(studio.STUDIO_VERSION).toBe("0.1.0-beta.2")
     expect(studio.CONTRACT_VERSION).toBe("1.0.0")
     expect(studio.STUDIO_CONTRACT.name).toBe("@raiton/studio")
   })
 
   it("exposes the configuration and capability model", () => {
-    expect(studio.CAPABILITIES).toHaveLength(11)
+    expect(studio.CAPABILITIES).toHaveLength(12)
     expect(studio.CAPABILITY_DEFINITIONS.length).toBe(studio.CAPABILITIES.length)
     expect(studio.DEFAULT_BASE_PATH).toBe("/studio")
     expect(typeof studio.resolveStudioConfig).toBe("function")
