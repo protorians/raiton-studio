@@ -50,6 +50,7 @@ export async function studioHealth(kernel: StudioKernel | null = StudioRuntime.c
       version: STUDIO_VERSION,
       contractVersion: CONTRACT_VERSION,
       basePath: "/studio",
+      auth: {mode: "bearer"},
       capabilities: [],
       assets: {directory: "dist/ui", available: false},
       checks: [

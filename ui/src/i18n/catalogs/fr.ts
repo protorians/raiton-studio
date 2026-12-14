@@ -30,6 +30,7 @@ const messages = {
   "auth.signedIn": "Connecté en tant que {actor}",
   "auth.error": "Échec de l’authentification. Vérifiez le jeton et les scopes.",
   "auth.memoryNote": "Le jeton reste en mémoire et n’est jamais stocké dans localStorage.",
+  "auth.loopback": "Authentification loopback activée (développement uniquement).",
   "common.loading": "Chargement…",
   "common.error": "Échec de la requête",
   "common.refresh": "Rafraîchir",

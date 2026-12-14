@@ -30,6 +30,7 @@ const messages = {
   "auth.signedIn": "{actor} के रूप में साइन इन",
   "auth.error": "प्रमाणीकरण विफल। टोकन और स्कोप जाँचें।",
   "auth.memoryNote": "टोकन केवल मेमोरी में रहता है और localStorage में कभी सहेजा नहीं जाता।",
+  "auth.loopback": "लूपबैक प्रमाणीकरण सक्षम है (केवल विकास हेतु)।",
   "common.loading": "लोड हो रहा है…",
   "common.error": "अनुरोध विफल",
   "common.refresh": "ताज़ा करें",

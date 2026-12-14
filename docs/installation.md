@@ -19,7 +19,7 @@ bunx raiton-studio init --base-path /studio --capabilities crud,inspectors,playg
 
 This writes a versionable `raiton-studio.config.json` with safe defaults:
 
-- `auth.mode = "bearer"`, loopback disabled in production;
+- `auth.mode = "bearer"` by default; `loopback` is available for local development only and refused in production;
 - `database.readOnly = true`, `database.allowWrite = false`;
 - deterministic in-memory adapter for tests and local diagnostics;
 - a migration plan included in the JSON output.
@@ -40,6 +40,14 @@ STUDIO_TOKEN="$(openssl rand -hex 24)" bunx raiton-studio serve --port 5711
 ```
 
 Open the UI, paste the bearer token in the authentication bar (it stays in memory, never in `localStorage`), and navigate to the enabled capabilities.
+
+For local development, you can disable authentication explicitly with loopback mode (never in production):
+
+```bash
+STUDIO_AUTH_MODE=loopback bunx raiton-studio serve --port 5711
+```
+
+Or set `"auth": {"mode": "loopback"}` in `raiton-studio.config.json`. The UI then connects automatically without asking for a token; requests from non-loopback hosts are still rejected.
 
 ## 5. Host integration
 

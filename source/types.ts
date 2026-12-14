@@ -6,7 +6,7 @@
  */
 
 export const STUDIO_NAME = "@raiton/studio"
-export const STUDIO_VERSION = "0.2.0"
+export const STUDIO_VERSION = "0.3.0"
 export const CONTRACT_VERSION = "1.0.0"
 export const CONFIG_VERSION = 1
 export const CONFIG_FILE = "raiton-studio.config.json"
@@ -284,6 +284,7 @@ export interface StudioHealthReport {
   version: string
   contractVersion: string
   basePath: string
+  auth: StudioAuthConfig
   capabilities: StudioCapabilityId[]
   assets: {
     directory: string

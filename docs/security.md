@@ -9,7 +9,7 @@
 - Default adapter: `EnvAuthAdapter` reads `STUDIO_TOKEN` (no token configured = fail closed with 401).
 - Host applications inject an `AuthAdapter` or `TokenMapAuthAdapter`; principals carry `actorId`, optional `tenantId` and `scopes`.
 - Scopes: `studio:read`, `studio:query`, `studio:inspect`, `studio:playground`, `studio:replay`, `studio:seed`, `studio:admin`, `studio:db:read`, `studio:db:write`. `studio:admin` grants all Studio scopes.
-- Loopback authentication is development-only and rejected in production by configuration validation.
+- Loopback authentication is enabled explicitly with `auth.mode = "loopback"` or `STUDIO_AUTH_MODE=loopback`; it is development-only, requires a loopback `Host`, and is rejected in production by configuration validation. In loopback mode the UI connects automatically without a bearer token.
 
 ## Same-origin and headers
 

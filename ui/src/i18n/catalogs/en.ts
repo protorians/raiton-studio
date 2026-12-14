@@ -30,6 +30,7 @@ const messages = {
   "auth.signedIn": "Signed in as {actor}",
   "auth.error": "Authentication failed. Check the token and scopes.",
   "auth.memoryNote": "The token stays in memory and is never stored in localStorage.",
+  "auth.loopback": "Loopback authentication is enabled (development only).",
   "common.loading": "Loading…",
   "common.error": "Request failed",
   "common.refresh": "Refresh",

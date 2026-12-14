@@ -29,6 +29,15 @@ describe("Studio fail-closed configuration", () => {
     expect(codeOf(() => resolveStudioConfig({auth: {mode: "loopback"}}, {env: {NODE_ENV: "production"}}))).toBe(
       STUDIO_ERRORS.CONFIG_INVALID.code,
     )
+    expect(codeOf(() => resolveStudioConfig({}, {env: {NODE_ENV: "production", STUDIO_AUTH_MODE: "loopback"}}))).toBe(
+      STUDIO_ERRORS.CONFIG_INVALID.code,
+    )
+  })
+
+  it("validates STUDIO_AUTH_MODE", () => {
+    expect(codeOf(() => resolveStudioConfig({}, {env: {NODE_ENV: "development", STUDIO_AUTH_MODE: "magic"}}))).toBe(
+      STUDIO_ERRORS.CONFIG_INVALID.code,
+    )
   })
 
   it("validates numeric bounds and debug URLs", () => {

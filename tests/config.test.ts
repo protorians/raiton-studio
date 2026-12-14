@@ -46,6 +46,18 @@ describe("Studio configuration", () => {
     expect(config.enabled).toBe(false)
   })
 
+  it("resolves the auth mode from environment or config, config taking precedence", () => {
+    const fromEnv = resolveStudioConfig({}, {env: {NODE_ENV: "development", STUDIO_AUTH_MODE: "loopback"}})
+    expect(fromEnv.auth.mode).toBe("loopback")
+    const normalized = resolveStudioConfig({}, {env: {NODE_ENV: "development", STUDIO_AUTH_MODE: " Loopback "}})
+    expect(normalized.auth.mode).toBe("loopback")
+    const fromConfig = resolveStudioConfig(
+      {auth: {mode: "bearer"}},
+      {env: {NODE_ENV: "development", STUDIO_AUTH_MODE: "loopback"}},
+    )
+    expect(fromConfig.auth.mode).toBe("bearer")
+  })
+
   it("normalizes and validates the base path", () => {
     expect(normalizeBasePath("/admin/studio/")).toBe("/admin/studio")
     expect(normalizeBasePath("/")).toBe("/")

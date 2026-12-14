@@ -58,6 +58,20 @@ describe("Studio bearer authentication", () => {
     })
   })
 
+  it("accepts local loopback requests in loopback mode and rejects non-loopback hosts", async () => {
+    const auth = new AuthService(TokenMapAuthAdapter.fromEntries([]), "loopback")
+    const local = await auth.authenticate(
+      new Request("http://localhost/studio/api/session", {headers: {host: "localhost:5711"}}),
+    )
+    expect(local.actorId).toBe("loopback")
+    await expect(
+      auth.authenticate(new Request("http://example.test/studio/api/session", {headers: {host: "example.test"}})),
+    ).rejects.toMatchObject({code: STUDIO_ERRORS.AUTH_REQUIRED.code, status: 401})
+    await expect(new AuthService(TokenMapAuthAdapter.fromEntries([])).authenticate(request())).rejects.toMatchObject({
+      code: STUDIO_ERRORS.AUTH_REQUIRED.code,
+    })
+  })
+
   it("treats studio:admin as a wildcard scope", () => {
     expect(hasScope({actorId: "a", scopes: [STUDIO_SCOPES.admin]}, STUDIO_SCOPES.dbWrite)).toBe(true)
   })

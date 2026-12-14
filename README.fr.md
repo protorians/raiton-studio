@@ -6,7 +6,7 @@
 
 **Famille** : Application Services & DX  
 **Framework cible** : Raiton `6.22.0-beta.48`  
-**Statut** : `0.2.0` — les douze capacités sont implémentées (services serveur, surfaces REST/GraphQL/MCP/CLI, SPA React, documentation bilingue).
+**Statut** : `0.3.0` — les douze capacités sont implémentées (services serveur, surfaces REST/GraphQL/MCP/CLI, SPA React, documentation bilingue).
 
 ## Vue d'ensemble
 
@@ -50,6 +50,9 @@ bunx raiton-studio init --base-path /studio --capabilities crud,inspectors,playg
 bunx raiton-studio doctor --json
 STUDIO_TOKEN="$(openssl rand -hex 24)" bunx raiton-studio serve --port 5711
 # http://127.0.0.1:5711/studio
+
+# Développement local uniquement : désactiver l'authentification via la config ou l'environnement
+STUDIO_AUTH_MODE=loopback bunx raiton-studio serve --port 5711
 ```
 
 Voir [docs/installation.fr.md](./docs/installation.fr.md) pour l'intégration hôte et le câblage des adaptateurs du kernel.

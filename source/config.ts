@@ -10,6 +10,7 @@ import {
   CONFIG_VERSION,
   IMPLEMENTED_CAPABILITIES,
   LOCALES,
+  type StudioAuthConfig,
   type StudioCapabilityConfig,
   type StudioCapabilityFlag,
   type StudioCapabilityId,
@@ -203,7 +204,11 @@ export function resolveStudioConfig(
 
   const basePath = normalizeBasePath(input.basePath ?? env.STUDIO_BASE_PATH ?? defaults.basePath)
 
-  const auth = mergeDefined(defaults.auth, input.auth)
+  const envAuthMode = env.STUDIO_AUTH_MODE?.trim().toLowerCase()
+  const auth = mergeDefined(defaults.auth, {
+    ...(input.auth?.mode === undefined && envAuthMode ? {mode: envAuthMode as StudioAuthConfig["mode"]} : {}),
+    ...(input.auth ?? {}),
+  })
   if (auth.mode !== "bearer" && auth.mode !== "loopback") invalid("auth.mode", auth.mode)
   if (auth.mode === "loopback" && env.NODE_ENV === "production") {
     invalid("auth.mode", auth.mode, "The loopback auth bypass is forbidden in production.")

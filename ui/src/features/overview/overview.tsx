@@ -5,6 +5,7 @@ export interface HealthLike {
   capabilities?: string[]
   version?: string
   basePath?: string
+  auth?: {mode?: "bearer" | "loopback"}
   checks?: Array<{name: string; status: string; message: string}>
 }
 

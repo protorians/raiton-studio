@@ -2,6 +2,17 @@
 
 All notable changes to `@raiton/studio` are documented here.
 
+## 0.3.0 — 2026-12-14
+
+### Added
+
+- `STUDIO_AUTH_MODE` environment override (`bearer` or `loopback`) for `studio.auth.mode`; explicit config takes precedence and `loopback` remains refused in production.
+- Health reports expose the resolved `auth.mode`; the UI connects automatically without a token in loopback mode.
+
+### Fixed
+
+- `.env.example` now documents `STUDIO_TOKEN` (the variable read by `EnvAuthAdapter`) instead of the non-existent `STUDIO_BEARER_TOKEN`.
+
 ## 0.2.0 — 2026-12-14
 
 First stable release for `main`, promoting the `0.1.0-beta.3` feature line to a stable SemVer version (`0.1.0` already owns its slot on npm).

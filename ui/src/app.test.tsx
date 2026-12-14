@@ -53,6 +53,28 @@ describe("Studio shell", () => {
     expect(screen.queryByRole("button", {name: "Hub"})).toBeNull()
   })
 
+  it("connects automatically in loopback mode without a token", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async (url: string) =>
+          new Response(
+            JSON.stringify(
+              String(url).includes("/session")
+                ? {actorId: "loopback", tenantId: null, scopes: ["studio:admin"], capabilities: ["crud"]}
+                : {status: "healthy", auth: {mode: "loopback"}, capabilities: ["crud"], checks: []},
+            ),
+            {status: 200, headers: {"Content-Type": "application/json"}},
+          ),
+      ),
+    )
+    render(<App />)
+    expect(await screen.findByText(/Signed in as loopback/)).toBeTruthy()
+    expect(screen.getByText(/Loopback authentication is enabled/)).toBeTruthy()
+    expect(screen.queryByLabelText("Bearer token")).toBeNull()
+    expect(screen.queryByRole("button", {name: "Disconnect"})).toBeNull()
+  })
+
   it("keeps the bearer token in memory and never in localStorage", async () => {
     render(<App />)
     const input = screen.getByLabelText("Bearer token") as HTMLInputElement

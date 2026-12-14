@@ -30,6 +30,7 @@ const messages = {
   "auth.signedIn": "已登录为 {actor}",
   "auth.error": "认证失败。请检查令牌和权限范围。",
   "auth.memoryNote": "令牌仅保存在内存中，绝不会写入 localStorage。",
+  "auth.loopback": "已启用环回认证（仅限开发环境）。",
   "common.loading": "加载中…",
   "common.error": "请求失败",
   "common.refresh": "刷新",

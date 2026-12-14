@@ -247,6 +247,7 @@ export class StudioKernel {
       version: STUDIO_VERSION,
       contractVersion: CONTRACT_VERSION,
       basePath: this.config.basePath,
+      auth: {...this.config.auth},
       capabilities: this.capabilities,
       assets: {
         directory: this.assetsDirectory,

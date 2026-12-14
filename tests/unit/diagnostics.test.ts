@@ -16,6 +16,7 @@ function baseHealth() {
     version: "0.1.0",
     contractVersion: "1.0.0",
     basePath: "/studio",
+    auth: {mode: "bearer" as const},
     capabilities: ["crud"] as any,
     assets: {directory: "dist/ui", available: true},
     checks: [{name: "config", status: "pass" as const, message: "ok"}],

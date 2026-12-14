@@ -42,6 +42,7 @@ Studio se configure via `raiton-studio.config.json` (version 1), par programme a
 | `STUDIO_ENABLED` | Remplace `enabled` (`true`/`false`). |
 | `STUDIO_BASE_PATH` | Remplace `basePath`. |
 | `STUDIO_CAPABILITIES` | Liste séparée par des virgules ; n'active que les identifiants listés. |
+| `STUDIO_AUTH_MODE` | Remplace `auth.mode` (`bearer` ou `loopback`) ; `loopback` est refusé en production. |
 | `STUDIO_TOKEN` | Jeton bearer unique pour `EnvAuthAdapter` (jamais journalisé). |
 | `STUDIO_SCOPES` | Scopes séparés par des virgules pour ce jeton. |
 | `STUDIO_ACTOR_ID`, `STUDIO_TENANT_ID` | Identité optionnelle du jeton d'environnement. |
@@ -51,7 +52,7 @@ Studio se configure via `raiton-studio.config.json` (version 1), par programme a
 
 - `basePath` commence par `/`, sans `//`, `.`/`..`, query, fragment ni backslash.
 - Une capacité inconnue ou une dépendance désactivée échoue avec `STUDIO_CAPABILITY_UNKNOWN` / `STUDIO_CAPABILITY_DEPENDENCY`.
-- `auth.mode = "loopback"` est interdit en production.
+- `auth.mode` vaut `bearer` ou `loopback` ; `loopback` est interdit en production (configuré directement ou via `STUDIO_AUTH_MODE`). La configuration explicite prime sur la variable d'environnement.
 - `database.allowWrite = true` exige `database.readOnly = false`.
 - `database.maxRows` est entre 1 et 10 000 ; `database.timeoutMs` entre 100 et 60 000.
 - `ui.defaultLocale` doit figurer dans `ui.locales` ; langues supportées : `en`, `zh-CN`, `hi`, `es`, `fr`.

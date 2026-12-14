@@ -109,6 +109,26 @@ export function App() {
 
   useEffect(() => loadHealth(), [loadHealth])
 
+  const loopbackMode = health?.auth?.mode === "loopback"
+
+  useEffect(() => {
+    if (!loopbackMode) return
+    let active = true
+    apiRequest<Session>("/session")
+      .then((next) => {
+        if (!active) return
+        setSession(next)
+        setConnected(true)
+        setAuthError(false)
+      })
+      .catch(() => {
+        if (active) setAuthError(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [loopbackMode])
+
   const capabilities = health?.capabilities ?? session?.capabilities ?? []
 
   async function connect(event: React.FormEvent) {
@@ -192,7 +212,9 @@ export function App() {
               <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 {t(locale, "auth.title")}
               </h2>
-              <p className="mt-1 text-xs text-slate-500">{t(locale, "auth.memoryNote")}</p>
+              <p className="mt-1 text-xs text-slate-500">
+                {t(locale, loopbackMode ? "auth.loopback" : "auth.memoryNote")}
+              </p>
               {connected && session ? (
                 <p className="mt-1 text-sm text-emerald-700">
                   {t(locale, "auth.signedIn", {actor: session.actorId})}
@@ -206,14 +228,16 @@ export function App() {
               ) : null}
             </div>
             {connected ? (
-              <button
-                type="button"
-                onClick={disconnect}
-                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700"
-              >
-                {t(locale, "auth.disconnect")}
-              </button>
-            ) : (
+              loopbackMode ? null : (
+                <button
+                  type="button"
+                  onClick={disconnect}
+                  className="rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700"
+                >
+                  {t(locale, "auth.disconnect")}
+                </button>
+              )
+            ) : loopbackMode ? null : (
               <form onSubmit={connect} className="flex flex-wrap items-end gap-2">
                 <label className="block space-y-1 text-sm">
                   <span>{t(locale, "auth.token")}</span>
