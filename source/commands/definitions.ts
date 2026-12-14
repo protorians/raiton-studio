@@ -1,28 +1,8 @@
 import type {Command} from "commander"
 import {RaitonCommand} from "raiton/core"
-import {type CliResult, StudioCliService} from "../cli/service.ts"
+import {emitCliResult} from "../cli/output.ts"
+import {StudioCliService} from "../cli/service.ts"
 import {STUDIO_VERSION} from "../types.ts"
-
-function emit(result: CliResult, options: Record<string, any> = {}): void {
-  if (options.json || options.ci) {
-    let payload: Record<string, unknown>
-    if (Array.isArray(result.data)) {
-      payload = {code: result.code, data: result.data}
-    } else if (result.data && typeof result.data === "object") {
-      payload = {code: result.code, ...(result.data as Record<string, unknown>)}
-    } else if (result.data !== undefined) {
-      payload = {code: result.code, result: result.data}
-    } else {
-      payload = {code: result.code, message: result.message}
-    }
-    process.stdout.write(`${JSON.stringify(payload)}\n`)
-  } else if (result.message) {
-    process.stdout.write(`${result.message}\n`)
-  } else if (result.data !== undefined) {
-    process.stdout.write(`${JSON.stringify(result.data, null, 2)}\n`)
-  }
-  process.exitCode = result.code
-}
 
 export default class StudioCommand extends RaitonCommand {
   readonly name = "studio"
@@ -60,8 +40,11 @@ export default class StudioCommand extends RaitonCommand {
     return command && typeof command === "object" ? command : {}
   }
 
-  private async done(result: CliResult | Promise<CliResult>, options: Record<string, any> = {}): Promise<void> {
-    emit(await result, options)
+  private async done(
+    result: Awaited<ReturnType<StudioCliService["init"]>> | Promise<Awaited<ReturnType<StudioCliService["init"]>>>,
+    options: Record<string, any> = {},
+  ): Promise<void> {
+    emitCliResult(await result, options)
   }
 
   register(): void {
@@ -77,7 +60,7 @@ export default class StudioCommand extends RaitonCommand {
         .action((cmd: Command) => this.done(this.service.init(this.options(cmd)), this.options(cmd)))
     })
 
-    this.define(studio, "doctor", "Diagnose configuration, assets and capabilities", (command) => {
+    this.define(studio, "doctor", "Diagnose configuration, assets, adapter and capabilities", (command) => {
       command
         .option("--json", "JSON output")
         .option("--ci", "CI output")
@@ -90,12 +73,40 @@ export default class StudioCommand extends RaitonCommand {
         .action((cmd: Command) => this.done(this.service.capabilities(this.options(cmd)), this.options(cmd)))
     })
 
-    this.define(studio, "serve", "Serve the built Studio UI for a local preview", (command) => {
+    this.define(studio, "serve", "Serve the built Studio UI and API for a local preview", (command) => {
       command
         .option("--port <port>", "HTTP port", "5711")
         .option("--host <host>", "HTTP host", "127.0.0.1")
         .option("--json", "JSON output")
         .action((cmd: Command) => this.done(this.service.serve(this.options(cmd)), this.options(cmd)))
+    })
+
+    this.define(studio, "seed", "Apply a seed pack with environment guard and confirmation", (command) => {
+      command
+        .option("--pack <id>", "Seed pack identifier")
+        .option("--environment <name>", "Target environment")
+        .option("--dry-run", "Plan without writing")
+        .option("--confirm", "Explicitly confirm the operation")
+        .option("--json", "JSON output")
+        .action((cmd: Command) => this.done(this.service.seed(this.options(cmd)), this.options(cmd)))
+    })
+
+    this.define(studio, "map", "Map the architecture or features from artifacts, bindings and injection", (command) => {
+      command
+        .option("--out <file>", "Output file inside the project")
+        .option("--format <format>", "Output format: html, json or diagram", "html")
+        .option("--title <title>", "Diagram title")
+        .option("--root <dir>", "Source directory to scan, relative to the project")
+        .option("--actor <id>", "Actor identifier for the audit log")
+        .option("--json", "JSON output")
+        .action((cmd: Command) => this.done(this.service.map(this.options(cmd)), this.options(cmd)))
+    })
+
+    this.define(studio, "hub", "List registered Studio projects and their health", (command) => {
+      command
+        .option("--force", "Bypass the health cache")
+        .option("--json", "JSON output")
+        .action((cmd: Command) => this.done(this.service.hub(this.options(cmd)), this.options(cmd)))
     })
   }
 }

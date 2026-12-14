@@ -6,7 +6,7 @@
 
 - Bun ≥ 1.4
 - Node.js 22 (npm publication and some tooling)
-- A Raiton `6.20.1-beta.42` host application for integration testing
+- A Raiton `6.22.0-beta.48` host application for integration testing
 
 ## Setup
 
@@ -27,6 +27,7 @@ bun run test:ui
 | `bun test tests` | Run the server test suite. |
 | `bun run test:ui` | Run the UI test suite (Vitest + happy-dom). |
 | `bun run build:ui` | Build the SPA into `dist/ui` (required before publishing, not for consumers). |
+| `bun run check:size` | Verify the built UI stays within the gzip budget. |
 | `bun run lint` | Run Biome checks. |
 | `bun run format` | Format with Biome. |
 | `bun run prepack` | Build the UI before packing or publishing. |
@@ -46,19 +47,31 @@ Heavy UI libraries (TanStack Router/Query/Table/Form/Virtual, React Flow, uPlot,
 ```text
 source/
   index.ts            Public barrel
-  types.ts            Capabilities, configuration and health contracts
+  types.ts            Capabilities, configuration, domain and health contracts
   errors.ts           Stable STUDIO_* catalogue
   config.ts           Defaults, validation, load/write
   contracts.ts        Contract metadata shared by REST/OpenAPI/MCP
-  kernel.ts           StudioKernel, StudioRuntime and health
+  kernel.ts           StudioKernel, StudioRuntime, services wiring and health
   plugin.ts           Idempotent Raiton plugin
   artifacts.ts        Artifacts exposed to the Raiton bridge
-  cli/                CLI service and output
-  commands/           `raiton studio ...` command definitions
+  ports/              Store, debug, inspectors/agents, metrics/storage, database ports
+  adapters/           Memory adapters and optional ORM metadata adapters
+  services/           Auth, audit, CRUD, inspectors, playground, seeds, pipelines,
+                      debug, observability, database, hub, hooks, diagnostics, OpenAPI
+  cqrs/               Shared CQRS bus
+  controllers/        REST route definitions and per-family controllers
+  http/               Helpers and fetch/server handler
+  mcp/ + graphql/     MCP tools/policy and optional GraphQL resolvers
+  cli/ + commands/    CLI service, JSON output, `raiton studio ...` commands
   bin/                Standalone `raiton-studio` binary
 ui/
-  src/app.tsx         Shell
+  src/app.tsx         Shell with capability-driven navigation and in-memory bearer auth
+  src/api/            Fetch client (token in memory only)
+  src/features/       CRUD, inspectors, playground, agents, seeds, pipelines, architecture,
+                      debug, observability, database, hub, overview
+  src/lib/            schemaToFields and list query parsing
   src/i18n/           Five locale catalogs (en, zh-CN, hi, es, fr)
+scripts/              check-size.ts bundle budget checker
 tests/                Bun test suites
 docs/                 Bilingual guides
 ```

@@ -18,7 +18,7 @@
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.1",
         "happy-dom": "^21.0.4",
-        "raiton": "^6.20.1-beta.42",
+        "raiton": "^6.22.0-beta.48",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "tailwindcss": "^4.3.5",
@@ -35,7 +35,7 @@
         "@raiton/notify": "^0.1.0-beta.1",
         "@raiton/storage": "^0.1.0-beta.1",
         "@raiton/vault": "^0.0.1",
-        "raiton": "^6.20.1-beta.42",
+        "raiton": "^6.22.0-beta.48",
       },
       "optionalPeers": [
         "@raiton/agents",
@@ -221,6 +221,14 @@
     "@oxc-project/types": ["@oxc-project/types@0.160.0", "https://registry.npmjs.org/@oxc-project/types/-/types-0.160.0.tgz", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
 
     "@phc/format": ["@phc/format@1.0.0", "https://registry.npmjs.org/@phc/format/-/format-1.0.0.tgz", {}, "sha512-m7X9U6BG2+J+R1lSOdCiITLLrxm+cWlNI3HUFA92oLO77ObGNzaKdh8pMLqdZcshtkKuV84olNNXDfMc4FezBQ=="],
+
+    "@noble/ciphers": ["@noble/ciphers@2.4.0", "https://registry.npmjs.org/@noble/ciphers/-/ciphers-2.4.0.tgz", {}, "sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw=="],
+
+    "@noble/curves": ["@noble/curves@2.4.0", "https://registry.npmjs.org/@noble/curves/-/curves-2.4.0.tgz", { "dependencies": { "@noble/hashes": "2.4.0" } }, "sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew=="],
+
+    "@noble/hashes": ["@noble/hashes@2.4.0", "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz", {}, "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA=="],
+
+    "@noble/post-quantum": ["@noble/post-quantum@0.7.1", "https://registry.npmjs.org/@noble/post-quantum/-/post-quantum-0.7.1.tgz", { "dependencies": { "@noble/ciphers": "2.4.0", "@noble/curves": "2.4.0", "@noble/hashes": "2.4.0" } }, "sha512-+P9981IiAnVh+rmcubozzVwrEy3XsN/tMhTnvsjV9VDaYpOnNCqWqKo2FLWxbu92YHfjGIlE5XnW175UK+ln+Q=="],
 
     "@protorians/core": ["@protorians/core@0.6.13", "https://registry.npmjs.org/@protorians/core/-/core-0.6.13.tgz", {}, "sha512-SMegAP/bbAgI0E0mvbhZEyueo3ezBhAAXx1tC9jOeev3ezVXD10rsdZsh97UjHQ3INpLixRfVMWLf+DYPMO87g=="],
 
@@ -584,7 +592,7 @@
 
     "queue-microtask": ["queue-microtask@1.2.3", "https://registry.npmjs.org/queue-microtask/-/queue-microtask-1.2.3.tgz", {}, "sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A=="],
 
-    "raiton": ["raiton@6.20.1-beta.42", "https://registry.npmjs.org/raiton/-/raiton-6.20.1-beta.42.tgz", { "dependencies": { "@protorians/core": "^0.6.13", "@protorians/events-bus": "^0.0.1", "@protorians/logger": "^0.0.10", "@protorians/parameters": "^0.0.5", "@sinclair/typebox": "^0.34.41", "@types/node": "^25.0.3", "argon2": "^0.44.0", "bcrypt": "^6.0.0", "class-validator": "^0.14.3", "commander": "^14.0.2", "dotenv": "^17.2.3", "esbuild": "^0.28.0", "inquirer": "^14.3.1", "reflect-metadata": "^0.2.2" }, "bin": { "raiton": "source/bin/index.ts" } }, "sha512-/yTfg21m99TyWtmSs7Xj9wnGWQ7yleU4b4hJgWtmH6/GLbN8Al7INqA8Hen8kKKZcNnN+rht8TPAhzTWJSud1g=="],
+    "raiton": ["raiton@6.22.0-beta.48", "https://registry.npmjs.org/raiton/-/raiton-6.22.0-beta.48.tgz", { "dependencies": { "@protorians/core": "^0.6.13", "@protorians/events-bus": "^0.0.1", "@protorians/logger": "^0.0.10", "@protorians/parameters": "^0.0.5", "@sinclair/typebox": "^0.34.41", "@types/node": "^25.0.3", "argon2": "^0.44.0", "bcrypt": "^6.0.0", "class-validator": "^0.14.3", "commander": "^14.0.2", "dotenv": "^17.2.3", "esbuild": "^0.28.0", "inquirer": "^14.3.1", "reflect-metadata": "^0.2.2" }, "optionalDependencies": { "@noble/post-quantum": "0.7.1" }, "bin": { "raiton": "source/bin/index.ts" } }, "sha512-5QLfY87cAipEkt1nR/b70GvaAPpgQ2pgILkF5G0PCv3vKBQqVA99B2us64zUq9dqQkdJe7IJ1HaWfPVjGq+ErQ=="],
 
     "react": ["react@19.3.1", "https://registry.npmjs.org/react/-/react-19.3.1.tgz", {}, "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw=="],
 

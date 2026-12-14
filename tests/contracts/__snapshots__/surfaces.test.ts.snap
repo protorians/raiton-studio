@@ -1,0 +1,28 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`contract snapshots keeps the OpenAPI document stable 1`] = `"7626c85618d39ffd49a7a2854f07450171b3a1c16af7e59ccb79c5d8d57999eb"`;
+
+exports[`contract snapshots keeps the filtered manifest stable 1`] = `
+{
+  "capabilities": [
+    "crud",
+    "data-explorer",
+    "inspectors",
+    "playground",
+    "agent-console",
+    "seeds",
+    "pipelines",
+    "debug-tools",
+    "observability",
+    "database",
+    "hub",
+    "architecture",
+  ],
+  "pluginCount": 0,
+  "resources": [
+    "orders.order",
+  ],
+  "routes": [],
+  "schemaVersion": "1.0.0",
+}
+`;

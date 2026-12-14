@@ -10,7 +10,7 @@ describe("@raiton/studio public exports", () => {
   })
 
   it("exposes the configuration and capability model", () => {
-    expect(studio.CAPABILITIES).toHaveLength(11)
+    expect(studio.CAPABILITIES).toHaveLength(12)
     expect(studio.CAPABILITY_DEFINITIONS.length).toBe(studio.CAPABILITIES.length)
     expect(studio.DEFAULT_BASE_PATH).toBe("/studio")
     expect(typeof studio.resolveStudioConfig).toBe("function")

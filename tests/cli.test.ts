@@ -49,7 +49,7 @@ describe("Studio CLI service", () => {
     expect(result.code).toBe(0)
     const entries = result.data as Array<{id: string; enabled: boolean; implemented: boolean}>
     expect(entries.find((entry) => entry.id === "crud")?.enabled).toBe(true)
-    expect(entries.find((entry) => entry.id === "pipelines")?.implemented).toBe(false)
+    expect(entries.find((entry) => entry.id === "pipelines")?.implemented).toBe(true)
   })
 
   it("returns a stable error code for an invalid base path", async () => {

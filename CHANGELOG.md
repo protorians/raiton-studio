@@ -2,6 +2,27 @@
 
 All notable changes to `@raiton/studio` are documented here.
 
+## 0.1.0-beta.3 — 2026-12-14
+
+### Added
+
+- `architecture` capability: deterministic architecture/feature map from source artifacts, artifact-bridge bindings, dependency injection, live Raiton manifest and Studio manifest. Produces a typed `ArchitectureGraph`, an Archify-compatible `architecture` JSON IR and a self-contained interactive HTML page (search, layer filter, node details, upstream/downstream reach, legend, light/dark theme, zoom, SVG export) with no AI or network dependency. Exposed through `GET /api/architecture/{map,diagram,summary,export}`, MCP `studio.architecture`, GraphQL `architecture`, CLI `raiton studio map`, a Studio UI view and `architecture.rootDir` / `architecture.maxFiles` configuration.
+- Full server implementation of all twelve capabilities: CRUD through the shared CQRS bus, data explorer, inspectors with audited replay, playground, agent console, seed packs, pipelines/ecosystem/contract diff, visual debug journal/explain/replay, in-memory observability with Prometheus parsing, project database explorer with SQL guard/masking/writes, and multi-project hub.
+- Bearer auth service (env/token-map/loopback dev adapters), scopes, tenant isolation, audit service with compliance hook evidence, centralized redaction and strict security headers.
+- Complete REST API under `{basePath}/api` with capability gating, public health routes, SSE streams, MCP bridge routes and optional GraphQL resolvers.
+- MCP tools with scopes, audit, rate limiting and capability gating (`studio.resources`, `studio.query`, `studio.inspect`, `studio.playground`, `studio.pipeline`, `studio.architecture`, `studio.observe`, `studio.database`, `studio.replay`).
+- CLI commands `seed`, `hub` and `map`, JSON output helper, diagnostics with adapter/migration/provider/quota/compatibility checks.
+- Deterministic memory adapters for store, resources, inspectors, agents, debug, metrics and database; optional ORM adapter metadata bridges (Prisma, Drizzle, TypeORM, Kysely, Sequelize, SQL fallback).
+- Functional React SPA shell: authentication with in-memory token, capability-driven navigation, overview, resources CRUD, inspectors, playground, agents, seeds, pipelines, debug, observability, database and hub views with five complete locale catalogs.
+- Bilingual documentation: installation, configuration, security, database, observability, hub, migration; updated error catalogues, READMEs, `llms.txt` and `AGENTS.md`.
+- Extensive test suites (unit, integration, contracts with snapshots, security, performance, CLI) and `bun run check:size`.
+
+### Changed
+
+- `STUDIO_CAPABILITY_DISABLED` now returns HTTP 404 to match "a disabled capability mounts nothing".
+- All capabilities are marked implemented; defaults remain conservative (extended capabilities off by default).
+- `package.json` `test` script uses `bun test ./tests`.
+
 ## 0.1.0-beta.2 — 2026-12-06
 
 ### Fixed

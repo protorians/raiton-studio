@@ -23,6 +23,6 @@ describe("artifact bridge", () => {
 
   it("is mountable by the Raiton bridge classifier", () => {
     const resolved = resolveArtifacts(artifacts)
-    expect(resolved.find(artifact => artifact.name === "StudioPlugin")?.kind).toBe("plugin")
+    expect(resolved.find((artifact) => artifact.name === "StudioPlugin")?.kind).toBe("plugin")
   })
 })

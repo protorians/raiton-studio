@@ -25,14 +25,7 @@ export default {
 }
 ```
 
-```ts
-// main.ts
-import {StudioPlugin} from "@raiton/studio"
-
-export default {
-  plugins: [StudioPlugin],
-}
-```
+Studio is discovered through the Raiton Artifact Bridge declared in `@raiton/studio`'s `package.json` (`"raiton": { "artifacts": "./source/artifacts.ts" }`). `main.ts` stays neutral: do not register `StudioPlugin` manually.
 
 ```bash
 bun run dev

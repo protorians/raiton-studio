@@ -43,6 +43,7 @@ export const DEFAULT_STUDIO_CAPABILITIES: StudioCapabilityConfig = {
   observability: false,
   database: false,
   hub: false,
+  architecture: false,
 }
 
 export function defaultStudioConfig(env: NodeJS.ProcessEnv = process.env): StudioConfig {
@@ -63,6 +64,7 @@ export function defaultStudioConfig(env: NodeJS.ProcessEnv = process.env): Studi
       timeoutMs: 5_000,
     },
     debug: {baseUrl: null},
+    architecture: {rootDir: ".", maxFiles: 4_000},
     ui: {
       defaultLocale: "en",
       locales: [...LOCALES],
@@ -234,6 +236,22 @@ export function resolveStudioConfig(
     }
   }
 
+  const architecture = mergeDefined(defaults.architecture, input.architecture)
+  if (
+    typeof architecture.rootDir !== "string" ||
+    !architecture.rootDir.trim() ||
+    architecture.rootDir.includes("\0") ||
+    architecture.rootDir.includes("\\") ||
+    path.isAbsolute(architecture.rootDir)
+  ) {
+    invalid("architecture.rootDir", architecture.rootDir, "Expected a relative directory inside the project.")
+  }
+  const rootSegments = architecture.rootDir.replace(/\\/g, "/").split("/")
+  if (rootSegments.some((segment) => segment === "..")) {
+    invalid("architecture.rootDir", architecture.rootDir, "The directory cannot escape the project root.")
+  }
+  assertInteger(architecture.maxFiles, "architecture.maxFiles", 1, 100_000)
+
   const ui = mergeDefined(defaults.ui, input.ui)
   if (!Array.isArray(ui.locales) || ui.locales.length === 0) invalid("ui.locales", ui.locales)
   const locales: StudioLocale[] = []
@@ -258,6 +276,7 @@ export function resolveStudioConfig(
     observability,
     database,
     debug,
+    architecture: {rootDir: architecture.rootDir, maxFiles: architecture.maxFiles},
     ui: {defaultLocale: ui.defaultLocale, locales},
     assets: {directory: assets.directory},
   }

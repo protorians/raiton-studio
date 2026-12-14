@@ -3,8 +3,13 @@ import fs from "node:fs"
 import path from "node:path"
 import {capabilityEnabled, enabledCapabilities, resolveAssetsDirectory, resolveStudioConfig} from "./config.ts"
 import {STUDIO_ERRORS, StudioError} from "./errors.ts"
+import {checkCompatibility} from "./services/compatibility.ts"
+import {type StudioServiceOptions, StudioServices} from "./services/index.ts"
+import type {ResourceRegistration} from "./services/resources.ts"
+import type {SeedPackDefinition} from "./services/seeds.ts"
 import {
   CONTRACT_VERSION,
+  type RoutePipeline,
   STUDIO_VERSION,
   type StudioCapabilityId,
   type StudioCheck,
@@ -19,11 +24,13 @@ export type StudioListener = (
   context?: StudioEventContext,
 ) => void | Promise<void>
 
-export interface StudioKernelOptions {
-  workdir?: string
-  now?: () => number
-  emit?: StudioListener
-  assetsDirectory?: string
+export interface StudioKernelOptions extends StudioServiceOptions {
+  migrations?: Array<{id: string; name: string; pending: boolean; sql?: string}>
+  adapter?: {name: string; version?: string; operations?: string[]; required?: string[]}
+  providers?: Array<{name: string; available: boolean; env?: string; required?: boolean}>
+  quotas?: Array<{dimension: string; used: number; limit: number}>
+  contractVersion?: string
+  expectedContractVersion?: string
 }
 
 export class StudioRuntime {
@@ -55,17 +62,32 @@ export class StudioKernel {
   readonly config: StudioConfig
   readonly workdir: string
   readonly assetsDirectory: string
+  readonly services: StudioServices
+  readonly now: () => number
 
-  private readonly now: () => number
   private readonly listeners = new Map<string, Set<StudioListener>>()
-  private readonly sink?: StudioListener
+  private readonly options: StudioKernelOptions
 
   constructor(config: StudioConfig, options: StudioKernelOptions = {}) {
     this.config = config
     this.workdir = options.workdir ?? process.cwd()
     this.assetsDirectory = options.assetsDirectory ?? resolveAssetsDirectory(config, this.workdir)
     this.now = options.now ?? (() => Date.now())
-    this.sink = options.emit
+    this.options = options
+    const {emit: _emit, workdir: _workdir, now: _now, assetsDirectory: _assetsDirectory, ...serviceOptions} = options
+    this.services = new StudioServices(config, {
+      ...serviceOptions,
+      workdir: this.workdir,
+      now: this.now,
+      assetsDirectory: this.assetsDirectory,
+      emit: async (name, payload, context) => {
+        await this.emit(name, payload, context)
+      },
+    })
+  }
+
+  get frameworkVersion(): string {
+    return this.services.frameworkVersion
   }
 
   capability(capability: StudioCapabilityId | string): boolean {
@@ -74,6 +96,18 @@ export class StudioKernel {
 
   get capabilities(): StudioCapabilityId[] {
     return enabledCapabilities(this.config)
+  }
+
+  registerResource(registration: ResourceRegistration): void {
+    this.services.registerResource(registration)
+  }
+
+  registerSeed(definition: SeedPackDefinition): void {
+    this.services.registerSeed(definition)
+  }
+
+  setPipelines(pipelines: RoutePipeline[]): void {
+    this.services.setPipelines(pipelines)
   }
 
   on(name: string, listener: StudioListener): () => void {
@@ -95,7 +129,7 @@ export class StudioKernel {
     for (const listener of this.listeners.get(name) ?? []) {
       await listener(name, envelope, context)
     }
-    if (this.sink) await this.sink(name, envelope, context)
+    if (this.options.emit) await this.options.emit(name, envelope, context)
   }
 
   async health(): Promise<StudioHealthReport> {
@@ -133,10 +167,72 @@ export class StudioKernel {
       remediation: this.capabilities.length > 0 ? undefined : "Enable at least `crud` in the configuration.",
     })
 
+    const pendingMigrations = (this.options.migrations ?? []).filter((migration) => migration.pending)
     checks.push({
       name: "migrations",
-      status: "pass",
-      message: "No pending migration",
+      status: pendingMigrations.length > 0 ? "warn" : "pass",
+      message:
+        pendingMigrations.length > 0
+          ? `${pendingMigrations.length} migration(s) pending: ${pendingMigrations.map((m) => m.id).join(", ")}`
+          : "No pending migration",
+      remediation:
+        pendingMigrations.length > 0
+          ? "Review the migration plan; Studio never applies migrations automatically in production."
+          : undefined,
+    })
+
+    if (this.options.adapter) {
+      const adapter = this.options.adapter
+      const missing = (adapter.required ?? []).filter((operation) => !(adapter.operations ?? []).includes(operation))
+      checks.push({
+        name: "adapter",
+        status: missing.length > 0 ? "fail" : "pass",
+        message:
+          missing.length > 0
+            ? `Adapter ${adapter.name} is missing operations: ${missing.join(", ")}`
+            : `Adapter ${adapter.name}${adapter.version ? ` v${adapter.version}` : ""} is ready.`,
+        remediation:
+          missing.length > 0 ? "Implement the missing adapter operations before serving traffic." : undefined,
+      })
+    }
+
+    for (const provider of this.options.providers ?? []) {
+      if (provider.required) {
+        checks.push({
+          name: `provider:${provider.name}`,
+          status: provider.available ? "pass" : "fail",
+          message: provider.available
+            ? `Provider ${provider.name} is available.`
+            : `Required provider ${provider.name} is unavailable.`,
+          remediation: provider.available
+            ? undefined
+            : provider.env
+              ? `Set ${provider.env} in the server environment.`
+              : `Configure the ${provider.name} provider.`,
+        })
+      }
+    }
+
+    for (const quota of this.options.quotas ?? []) {
+      if (quota.used >= quota.limit) {
+        checks.push({
+          name: `quota:${quota.dimension}`,
+          status: "warn",
+          message: `Quota ${quota.dimension} reached (${quota.used}/${quota.limit}).`,
+          remediation: "Raise the quota or reduce usage.",
+        })
+      }
+    }
+
+    const compatibility = checkCompatibility(
+      this.options.expectedContractVersion,
+      this.options.contractVersion ?? CONTRACT_VERSION,
+    )
+    checks.push({
+      name: "compatibility",
+      status: compatibility.compatible ? "pass" : "fail",
+      message: compatibility.message,
+      remediation: compatibility.compatible ? undefined : `Follow the migration guide: ${compatibility.migrationGuide}`,
     })
 
     const status = checks.some((check) => check.status === "fail")
@@ -169,6 +265,7 @@ export function createStudioKernel(
   input: Parameters<typeof resolveStudioConfig>[0] = {},
   options: CreateStudioKernelOptions = {},
 ): StudioKernel {
-  const config = resolveStudioConfig(input, {env: process.env})
+  const env = (options as any).env ?? process.env
+  const config = resolveStudioConfig(input, {env})
   return new StudioKernel(config, options)
 }
