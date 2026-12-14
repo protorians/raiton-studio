@@ -6,7 +6,7 @@
 
 **Family**: Application Services & DX  
 **Target framework**: Raiton `6.22.0-beta.48`  
-**Status**: `0.1.0-beta.2` — all twelve capabilities implemented (server services, REST/GraphQL/MCP/CLI surfaces, React SPA, bilingual docs).
+**Status**: `0.2.0` — all twelve capabilities implemented (server services, REST/GraphQL/MCP/CLI surfaces, React SPA, bilingual docs).
 
 ## Overview
 

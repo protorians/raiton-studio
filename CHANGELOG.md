@@ -2,7 +2,9 @@
 
 All notable changes to `@raiton/studio` are documented here.
 
-## 0.1.0-beta.3 — 2026-12-14
+## 0.2.0 — 2026-12-14
+
+First stable release for `main`, promoting the `0.1.0-beta.3` feature line to a stable SemVer version (`0.1.0` already owns its slot on npm).
 
 ### Added
 

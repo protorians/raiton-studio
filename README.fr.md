@@ -6,7 +6,7 @@
 
 **Famille** : Application Services & DX  
 **Framework cible** : Raiton `6.22.0-beta.48`  
-**Statut** : `0.1.0-beta.2` — les douze capacités sont implémentées (services serveur, surfaces REST/GraphQL/MCP/CLI, SPA React, documentation bilingue).
+**Statut** : `0.2.0` — les douze capacités sont implémentées (services serveur, surfaces REST/GraphQL/MCP/CLI, SPA React, documentation bilingue).
 
 ## Vue d'ensemble
 
