@@ -1,5 +1,21 @@
+import {Activity, Check, Clock, Layers, RefreshCw, Sliders} from "lucide-react"
 import {useEffect, useState} from "react"
 import {apiGet, apiPost} from "../../api/client.ts"
+import {FilterToolbar} from "../../components/arc/index.ts"
+import {DetailList, EmptyState, JsonViewer, SectionCard, StatusBadge} from "../../components/overtrue/index.ts"
+import {
+  Alert,
+  AlertDescription,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+} from "../../components/ui/index.ts"
 import {type StudioLocale, t} from "../../i18n/index.ts"
 
 interface Queue {
@@ -17,100 +33,396 @@ interface Job {
   name: string
   status: string
   attempts: number
+  maxAttempts?: number
+  payload?: unknown
+  error?: string
+  idempotencyKey?: string
+}
+
+interface EventRecord {
+  id: string
+  name: string
+  payload?: unknown
+  consumers?: string[]
+  outboxStatus?: string
+  createdAt?: string
+}
+
+function jobVariant(status: string): "success" | "error" | "info" | "warning" {
+  if (status === "completed") return "success"
+  if (status === "failed" || status === "dead-lettered") return "error"
+  if (status === "active") return "info"
+  return "warning"
 }
 
 export function InspectorsView({locale}: {locale: StudioLocale}) {
   const [queues, setQueues] = useState<Queue[]>([])
   const [selectedQueue, setSelectedQueue] = useState<string | null>(null)
   const [jobs, setJobs] = useState<Job[]>([])
-  const [events, setEvents] = useState<Array<Record<string, unknown>>>([])
+  const [jobDetail, setJobDetail] = useState<Job | null>(null)
+  const [events, setEvents] = useState<EventRecord[]>([])
+  const [outbox, setOutbox] = useState<EventRecord[]>([])
+  const [statusFilter, setStatusFilter] = useState("")
+  const [pendingReplay, setPendingReplay] = useState<Job | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    Promise.all([apiGet<Queue[]>("/inspectors/queues"), apiGet<Array<Record<string, unknown>>>("/inspectors/events")])
-      .then(([queueList, eventList]) => {
+    Promise.all([
+      apiGet<Queue[]>("/inspectors/queues"),
+      apiGet<EventRecord[]>("/inspectors/events"),
+      apiGet<EventRecord[]>("/inspectors/outbox"),
+    ])
+      .then(([queueList, eventList, outboxList]) => {
         setQueues(queueList)
         setEvents(eventList)
+        setOutbox(outboxList)
       })
       .catch((caught) => setError(caught instanceof Error ? caught.message : String(caught)))
   }, [])
 
-  async function openQueue(name: string) {
+  async function openQueue(name: string, status = statusFilter) {
     setSelectedQueue(name)
+    setJobDetail(null)
     try {
-      const page = await apiGet<{items: Job[]}>(`/inspectors/queues/${encodeURIComponent(name)}/jobs?limit=50`)
+      const params = new URLSearchParams({limit: "50"})
+      if (status) params.set("status", status)
+      const page = await apiGet<{items: Job[]}>(`/inspectors/queues/${encodeURIComponent(name)}/jobs?${params}`)
       setJobs(page.items)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
     }
   }
 
-  async function replay(job: Job) {
+  async function openJob(id: string) {
     try {
-      await apiPost(`/inspectors/jobs/${encodeURIComponent(job.id)}/replay`, {force: false})
-      setMessage(t(locale, "inspectors.replaying"))
-      if (selectedQueue) await openQueue(selectedQueue)
+      setJobDetail(await apiGet<Job>(`/inspectors/jobs/${encodeURIComponent(id)}`))
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
     }
   }
 
+  async function executeReplay(job: Job, force: boolean) {
+    setError(null)
+    setMessage(null)
+    try {
+      await apiPost(`/inspectors/jobs/${encodeURIComponent(job.id)}/replay`, {force})
+      setMessage(t(locale, "inspectors.replaying"))
+      setPendingReplay(null)
+      if (selectedQueue) await openQueue(selectedQueue)
+      if (jobDetail?.id === job.id) setJobDetail(await apiGet<Job>(`/inspectors/jobs/${encodeURIComponent(job.id)}`))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught))
+    }
+  }
+
+  function requestReplay(job: Job) {
+    const safeStatus = job.status === "failed" || job.status === "dead-lettered" || job.status === "waiting"
+    if (safeStatus) {
+      void executeReplay(job, false)
+    } else {
+      setPendingReplay(job)
+    }
+  }
+
   return (
-    <section className="space-y-5">
-      <div>
-        <h2 className="mb-2 text-sm font-semibold">{t(locale, "inspectors.queues")}</h2>
-        <div className="flex flex-wrap gap-2">
-          {queues.map((queue) => (
-            <button
-              key={queue.name}
-              type="button"
-              onClick={() => openQueue(queue.name)}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-left text-sm dark:border-slate-700"
-            >
-              <span className="font-medium">{queue.name}</span>
-              <span className="ml-2 text-xs text-slate-500">
-                {queue.waiting}/{queue.active}/{queue.failed}/{queue.dlq}
-              </span>
-            </button>
-          ))}
-          {queues.length === 0 ? <p className="text-sm text-slate-500">{t(locale, "common.none")}</p> : null}
-        </div>
-      </div>
-      {selectedQueue ? (
-        <div>
-          <h2 className="mb-2 text-sm font-semibold">
-            {t(locale, "inspectors.jobs")} — {selectedQueue}
-          </h2>
-          <ul className="space-y-2">
-            {jobs.map((job) => (
-              <li
-                key={job.id}
-                className="flex items-center justify-between rounded-md border border-slate-200 px-3 py-2 text-sm dark:border-slate-800"
-              >
-                <span>
-                  <span className="font-mono text-xs">{job.id}</span> · {job.name} · {job.status} ({job.attempts})
-                </span>
-                <button type="button" className="underline underline-offset-4" onClick={() => replay(job)}>
-                  {t(locale, "inspectors.replay")}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+    <section className="space-y-4">
       {error ? (
-        <p role="alert" className="text-sm text-rose-600">
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
-      <div>
-        <h2 className="mb-2 text-sm font-semibold">{t(locale, "inspectors.events")}</h2>
-        <pre className="max-h-72 overflow-auto rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800">
-          {JSON.stringify(events, null, 2)}
-        </pre>
+      {message ? <p className="text-xs text-success">{message}</p> : null}
+
+      <SectionCard
+        title={
+          <span className="inline-flex items-center gap-2">
+            <span className="inline-flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-primary-soft">
+              <Layers className="size-3.5" aria-hidden="true" />
+            </span>
+            {t(locale, "inspectors.queues")}
+          </span>
+        }
+        actions={<StatusBadge variant="neutral">{queues.length}</StatusBadge>}
+      >
+        {queues.length === 0 ? (
+          <EmptyState title={t(locale, "common.none")} description={t(locale, "inspectors.queues")} />
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {queues.map((queue) => (
+              <button
+                key={queue.name}
+                type="button"
+                onClick={() => void openQueue(queue.name)}
+                aria-pressed={selectedQueue === queue.name}
+                className={`rounded-lg border p-4 text-left transition-colors ${
+                  selectedQueue === queue.name
+                    ? "border-primary bg-primary/8"
+                    : "border-border bg-card hover:border-border-strong hover:bg-accent"
+                }`}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-foreground">{queue.name}</span>
+                  <Activity className="size-3.5 text-primary-soft" aria-hidden="true" />
+                </span>
+                <span className="mt-2.5 flex flex-wrap gap-1.5">
+                  <StatusBadge variant="warning">{queue.waiting}</StatusBadge>
+                  <StatusBadge variant="info">{queue.active}</StatusBadge>
+                  <StatusBadge variant="error">{queue.failed}</StatusBadge>
+                  <StatusBadge variant="neutral">
+                    {t(locale, "inspectors.dlq")} {queue.dlq}
+                  </StatusBadge>
+                </span>
+                <span className="sr-only">
+                  {queue.waiting}/{queue.active}/{queue.failed}/{queue.dlq}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </SectionCard>
+
+      {selectedQueue ? (
+        <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+          <SectionCard
+            title={
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-primary-soft">
+                  <Clock className="size-3.5" aria-hidden="true" />
+                </span>
+                {t(locale, "inspectors.jobs")} — <span className="font-mono text-xs">{selectedQueue}</span>
+              </span>
+            }
+          >
+            <div className="mb-3">
+              <FilterToolbar
+                label={t(locale, "inspectors.statusFilter")}
+                filters={
+                  statusFilter
+                    ? [
+                        {
+                          id: "status",
+                          label: t(locale, "inspectors.statusFilter"),
+                          value: statusFilter,
+                        },
+                      ]
+                    : []
+                }
+                onRemove={() => {
+                  setStatusFilter("")
+                  if (selectedQueue) void openQueue(selectedQueue, "")
+                }}
+                onClearAll={() => {
+                  setStatusFilter("")
+                  if (selectedQueue) void openQueue(selectedQueue, "")
+                }}
+                addFilter={{
+                  label: t(locale, "inspectors.statusFilter"),
+                  align: "end",
+                  fields: [
+                    {
+                      id: "status",
+                      label: t(locale, "inspectors.statusFilter"),
+                      options: ["waiting", "active", "completed", "failed", "dead-lettered"],
+                    },
+                  ],
+                  onAdd: (chip) => {
+                    const next = chip.value ?? ""
+                    setStatusFilter(next)
+                    if (selectedQueue) void openQueue(selectedQueue, next)
+                  },
+                }}
+              />
+            </div>
+            {jobs.length === 0 ? (
+              <EmptyState title={t(locale, "common.none")} description={t(locale, "inspectors.jobs")} />
+            ) : (
+              <ul className="space-y-2">
+                {jobs.map((job) => (
+                  <li
+                    key={job.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-secondary/30 px-3 py-2.5"
+                  >
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <StatusBadge variant="neutral" className="font-mono">
+                        {job.id}
+                      </StatusBadge>
+                      <span className="truncate text-xs font-medium text-foreground">{job.name}</span>
+                      <StatusBadge variant={jobVariant(job.status)}>{job.status}</StatusBadge>
+                      <span className="text-[11px] text-muted-foreground">({job.attempts})</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button variant="link" size="sm" onClick={() => void openJob(job.id)}>
+                        {t(locale, "common.open")}
+                      </Button>
+                      <Button variant="link" size="sm" onClick={() => requestReplay(job)}>
+                        {t(locale, "inspectors.replay")}
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+
+          <SectionCard
+            className="h-fit"
+            title={
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-primary-soft">
+                  <Sliders className="size-3.5" aria-hidden="true" />
+                </span>
+                {t(locale, "inspectors.jobDetail")}
+                {jobDetail ? (
+                  <span className="font-mono text-xs font-normal text-muted-foreground">{jobDetail.id}</span>
+                ) : null}
+              </span>
+            }
+          >
+            <div className="space-y-3">
+              {jobDetail ? (
+                <>
+                  <DetailList
+                    divided
+                    items={[
+                      {
+                        id: "attempts",
+                        label: t(locale, "inspectors.attempts"),
+                        value: `${jobDetail.attempts}/${jobDetail.maxAttempts ?? "?"}`,
+                      },
+                      {
+                        id: "dlq",
+                        label: t(locale, "inspectors.dlq"),
+                        value: jobDetail.status === "dead-lettered" ? "yes" : "no",
+                      },
+                      {
+                        id: "error",
+                        label: t(locale, "common.error"),
+                        value: <span className="text-destructive">{jobDetail.error ?? "—"}</span>,
+                      },
+                      {
+                        id: "idempotency",
+                        label: "idempotency",
+                        value: <span className="font-mono">{jobDetail.idempotencyKey ?? "—"}</span>,
+                      },
+                    ]}
+                  />
+                  <div className="space-y-2">
+                    <h4 className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                      {t(locale, "inspectors.payload")}
+                    </h4>
+                    <JsonViewer
+                      data={jobDetail.payload ?? null}
+                      rootName="payload"
+                      title={t(locale, "inspectors.payload")}
+                      defaultExpandDepth={2}
+                      maxHeight={240}
+                      copyable={false}
+                    />
+                  </div>
+                </>
+              ) : (
+                <EmptyState title={t(locale, "common.none")} description={t(locale, "inspectors.jobDetail")} />
+              )}
+            </div>
+          </SectionCard>
+        </div>
+      ) : null}
+
+      <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+        <SectionCard
+          title={
+            <span className="inline-flex items-center gap-2">
+              <span className="inline-flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-primary-soft">
+                <Activity className="size-3.5" aria-hidden="true" />
+              </span>
+              {t(locale, "inspectors.events")}
+            </span>
+          }
+          actions={<StatusBadge variant="neutral">{events.length}</StatusBadge>}
+        >
+          {events.length === 0 ? (
+            <EmptyState title={t(locale, "common.none")} description={t(locale, "inspectors.events")} />
+          ) : (
+            <ul className="space-y-2.5">
+              {events.map((event) => (
+                <li key={event.id} className="space-y-2 rounded-lg border border-border bg-secondary/40 p-3.5 text-xs">
+                  <p className="flex flex-wrap items-center gap-2 font-medium text-foreground">
+                    {event.name} <span className="font-mono text-muted-foreground">{event.id}</span>
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {t(locale, "inspectors.consumers")}: {(event.consumers ?? []).join(", ") || "—"} ·{" "}
+                    {t(locale, "inspectors.outboxStatus")}: {event.outboxStatus ?? "—"}
+                  </p>
+                  <JsonViewer
+                    data={event.payload ?? null}
+                    rootName="payload"
+                    title={event.name}
+                    defaultExpandDepth={2}
+                    maxHeight={180}
+                    copyable={false}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
+
+        <SectionCard
+          title={
+            <span className="inline-flex items-center gap-2">
+              <span className="inline-flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-primary-soft">
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+              </span>
+              {t(locale, "inspectors.outbox")}
+            </span>
+          }
+          actions={<StatusBadge variant="neutral">{outbox.length}</StatusBadge>}
+        >
+          {outbox.length === 0 ? (
+            <EmptyState title={t(locale, "common.none")} description={t(locale, "inspectors.outboxEmpty")} />
+          ) : (
+            <ul className="space-y-1.5 text-xs">
+              {outbox.map((event) => (
+                <li
+                  key={event.id}
+                  className="flex items-center justify-between gap-2 border-b border-border py-2.5 last:border-0"
+                >
+                  <span className="text-foreground">{event.name}</span>
+                  <span className="text-[11px] text-muted-foreground">{event.outboxStatus ?? "—"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
       </div>
+
+      <AlertDialog
+        open={pendingReplay !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingReplay(null)
+        }}
+      >
+        <AlertDialogContent aria-label={t(locale, "inspectors.confirmReplay")}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t(locale, "inspectors.confirmReplay")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-mono">{pendingReplay?.id}</span> ({pendingReplay?.status})
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t(locale, "common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (pendingReplay) void executeReplay(pendingReplay, true)
+              }}
+            >
+              <Check className="size-3.5" />
+              {t(locale, "common.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   )
 }

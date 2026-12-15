@@ -206,7 +206,7 @@ export function createMcpTools(services: StudioServices): McpTool[] {
         type: "object",
         properties: {
           routeId: {type: "string"},
-          view: {type: "string", enum: ["routes", "pipeline", "timeline", "graph", "plugins", "ecosystem"]},
+          view: {type: "string", enum: ["routes", "pipeline", "timeline", "graph", "plugins", "ecosystem", "diff"]},
         },
         required: ["view"],
       },
@@ -228,6 +228,8 @@ export function createMcpTools(services: StudioServices): McpTool[] {
             return {plugins: services.pipelines.plugins(context.principal)}
           case "ecosystem":
             return services.pipelines.ecosystem(context.principal)
+          case "diff":
+            return services.pipelines.diff(context.principal)
           default:
             throw new StudioError(STUDIO_ERRORS.VALIDATION, {field: "view"})
         }

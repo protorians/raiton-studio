@@ -1,3 +1,12 @@
+import {useState} from "react"
+import {EmptyState} from "../../components/overtrue/index.ts"
+import {Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "../../components/ui/index.ts"
+
+const VIRTUALIZE_THRESHOLD = 200
+const DEFAULT_ROW_HEIGHT = 44
+const DEFAULT_VIEWPORT_HEIGHT = 480
+const OVERSCAN = 5
+
 export interface ResourceTableProps {
   columns: string[]
   rows: Array<Record<string, unknown>>
@@ -5,55 +14,111 @@ export interface ResourceTableProps {
   onDelete?: (row: Record<string, unknown>) => void
   selectLabel: string
   deleteLabel: string
+  virtualize?: boolean
+  rowHeight?: number
+  viewportHeight?: number
 }
 
-export function ResourceTable({columns, rows, onSelect, onDelete, selectLabel, deleteLabel}: ResourceTableProps) {
+export function ResourceTable({
+  columns,
+  rows,
+  onSelect,
+  onDelete,
+  selectLabel,
+  deleteLabel,
+  virtualize,
+  rowHeight = DEFAULT_ROW_HEIGHT,
+  viewportHeight = DEFAULT_VIEWPORT_HEIGHT,
+}: ResourceTableProps) {
+  const [scrollTop, setScrollTop] = useState(0)
+
   if (rows.length === 0) {
-    return <p className="text-sm text-slate-500">—</p>
+    return <EmptyState title="—" description="" />
   }
-  return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-      <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900">
-          <tr>
-            {columns.map((column) => (
-              <th key={column} scope="col" className="px-3 py-2 font-medium">
-                {column}
-              </th>
-            ))}
-            <th scope="col" className="px-3 py-2 font-medium">
-              actions
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-          {rows.map((row, index) => (
-            <tr key={String(row.id ?? index)}>
-              {columns.map((column) => (
-                <td key={column} className="max-w-xs truncate px-3 py-2 font-mono text-xs">
-                  {formatCell(row[column])}
-                </td>
-              ))}
-              <td className="whitespace-nowrap px-3 py-2">
-                {onSelect ? (
-                  <button type="button" className="mr-3 underline underline-offset-4" onClick={() => onSelect(row)}>
-                    {selectLabel}
-                  </button>
-                ) : null}
-                {onDelete ? (
-                  <button
-                    type="button"
-                    className="text-rose-600 underline underline-offset-4"
-                    onClick={() => onDelete(row)}
-                  >
-                    {deleteLabel}
-                  </button>
-                ) : null}
-              </td>
-            </tr>
+
+  const shouldVirtualize = virtualize ?? rows.length > VIRTUALIZE_THRESHOLD
+  const columnCount = columns.length + 1
+  const start = shouldVirtualize ? Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN) : 0
+  const end = shouldVirtualize
+    ? Math.min(rows.length, Math.ceil((scrollTop + viewportHeight) / rowHeight) + OVERSCAN)
+    : rows.length
+  const visibleRows = rows.slice(start, end)
+  const topSpacer = start * rowHeight
+  const bottomSpacer = (rows.length - end) * rowHeight
+
+  const table = (
+    <Table aria-rowcount={shouldVirtualize ? rows.length + 1 : undefined} data-virtualized={shouldVirtualize}>
+      <TableHeader>
+        <TableRow>
+          {columns.map((column) => (
+            <TableHead key={column} scope="col">
+              {column}
+            </TableHead>
           ))}
-        </tbody>
-      </table>
+          <TableHead scope="col">actions</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {shouldVirtualize && topSpacer > 0 ? (
+          <tr data-spacer="top" style={{height: topSpacer}}>
+            <td colSpan={columnCount} style={{padding: 0, border: 0}} />
+          </tr>
+        ) : null}
+        {visibleRows.map((row, offset) => {
+          const index = start + offset
+          return (
+            <TableRow
+              key={String(row.id ?? index)}
+              data-row-index={index}
+              style={shouldVirtualize ? {height: rowHeight} : undefined}
+            >
+              {columns.map((column) => (
+                <TableCell key={column} className="max-w-xs truncate font-mono text-[11.5px]">
+                  {formatCell(row[column])}
+                </TableCell>
+              ))}
+              <TableCell className="whitespace-nowrap">
+                <div className="flex items-center gap-2">
+                  {onSelect ? (
+                    <Button type="button" variant="link" size="sm" onClick={() => onSelect(row)}>
+                      {selectLabel}
+                    </Button>
+                  ) : null}
+                  {onDelete ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="text-destructive"
+                      onClick={() => onDelete(row)}
+                    >
+                      {deleteLabel}
+                    </Button>
+                  ) : null}
+                </div>
+              </TableCell>
+            </TableRow>
+          )
+        })}
+        {shouldVirtualize && bottomSpacer > 0 ? (
+          <tr data-spacer="bottom" style={{height: bottomSpacer}}>
+            <td colSpan={columnCount} style={{padding: 0, border: 0}} />
+          </tr>
+        ) : null}
+      </TableBody>
+    </Table>
+  )
+
+  if (!shouldVirtualize) return table
+
+  return (
+    <div
+      data-testid="virtualized-table-viewport"
+      className="overflow-y-auto rounded-lg"
+      style={{maxHeight: viewportHeight}}
+      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+    >
+      {table}
     </div>
   )
 }

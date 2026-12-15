@@ -243,8 +243,10 @@ svg text { user-select: none; }
 .node.kind-service .accent, .node.kind-plugin .accent, .node.kind-module .accent, .node.kind-kit .accent, .node.kind-agent .accent, .node.kind-resource .accent, .node.kind-middleware .accent, .node.kind-hook .accent, .node.kind-handler .accent { fill: #10b981; }
 .node.kind-event .accent, .node.kind-subscriber .accent, .node.kind-queue .accent, .node.kind-processor .accent, .node.kind-scheduler .accent, .node.kind-command .accent, .node.kind-query .accent { fill: #f59e0b; }
 .node.kind-repository .accent, .node.kind-adapter .accent { fill: #8b5cf6; }
+.node.kind-entity .accent { fill: #f97316; }
 .node.kind-bridge .accent { fill: #ec4899; }
 .node.kind-guard .accent { fill: #ef4444; }
+.node.kind-external .accent { fill: #64748b; }
 .node .kind-label { fill: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .07em; }
 .node .node-label { fill: var(--text); font-size: 12px; font-weight: 600; }
 .node .node-origin { fill: var(--muted); font-size: 9px; }

@@ -20,8 +20,12 @@ export class MemoryDebugAdapter implements DebugAdapter {
     return structuredClone(safe)
   }
 
+  addLog(line: Record<string, unknown>): void {
+    this.logLines.push(redact(structuredClone(line)))
+  }
+
   logs(): Array<Record<string, unknown>> {
-    return [...this.logLines]
+    return this.logLines.map((line) => redact(structuredClone(line)))
   }
 
   requests(filter: RequestFilter = {}): RequestTrace[] {

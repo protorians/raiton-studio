@@ -17,6 +17,7 @@ import {ManifestController} from "./manifest.controller.ts"
 import {ObservabilityController} from "./observability.controller.ts"
 import {PipelinesController} from "./pipelines.controller.ts"
 import {PlaygroundController} from "./playground.controller.ts"
+import {SavedViewsController} from "./saved-views.controller.ts"
 import {SeedsController} from "./seeds.controller.ts"
 import {StudioController} from "./studio.controller.ts"
 
@@ -84,6 +85,7 @@ export function createRoutes(kernel: StudioKernel, services: StudioServices): Ro
   const observability = new ObservabilityController(services)
   const database = new DatabaseController(services)
   const seeds = new SeedsController(services)
+  const savedViews = new SavedViewsController(services)
   const hub = new HubController(services, kernel)
   const mcp = createMcpServer(services)
   const graphql = createGraphqlResolvers(services)
@@ -118,6 +120,13 @@ export function createRoutes(kernel: StudioKernel, services: StudioServices): Ro
       label: "GET /summary",
       safe: true,
       handler: ({principal}) => studio.healthCard(principal),
+    },
+    {
+      method: "GET",
+      pattern: ["diagnostics"],
+      label: "GET /diagnostics",
+      safe: true,
+      handler: ({principal}) => studio.diagnostics(principal),
     },
 
     // Manifest & resources
@@ -220,6 +229,61 @@ export function createRoutes(kernel: StudioKernel, services: StudioServices): Ro
       handler: async ({request, params, principal, requestId}) => {
         const body = await readJsonBody(request)
         return crud.export(params.module!, params.resource!, body, principal, requestId)
+      },
+    },
+
+    // Saved views (data explorer)
+    {
+      method: "GET",
+      pattern: ["saved-views"],
+      capability: "data-explorer",
+      label: "GET /saved-views",
+      safe: true,
+      handler: ({query, principal}) =>
+        savedViews.list(
+          {
+            resourceId: query.get("resourceId") ?? undefined,
+            shared: query.get("shared") === null ? undefined : query.get("shared") === "true",
+          },
+          principal,
+        ),
+    },
+    {
+      method: "GET",
+      pattern: ["saved-views", ":id"],
+      capability: "data-explorer",
+      label: "GET /saved-views/:id",
+      safe: true,
+      handler: ({params, principal}) => savedViews.get(params.id!, principal),
+    },
+    {
+      method: "POST",
+      pattern: ["saved-views"],
+      capability: "data-explorer",
+      label: "POST /saved-views",
+      handler: async ({request, principal, requestId}) => {
+        const body = await readJsonBody(request)
+        return jsonResponse(await savedViews.create(body as any, principal, requestId), {status: 201})
+      },
+    },
+    {
+      method: "PATCH",
+      pattern: ["saved-views", ":id"],
+      capability: "data-explorer",
+      label: "PATCH /saved-views/:id",
+      handler: async ({request, params, principal, requestId}) => {
+        const body = await readJsonBody(request)
+        return savedViews.update(params.id!, body as any, principal, requestId)
+      },
+    },
+    {
+      method: "DELETE",
+      pattern: ["saved-views", ":id"],
+      capability: "data-explorer",
+      label: "DELETE /saved-views/:id",
+      handler: async ({params, principal, requestId}) => {
+        await savedViews.delete(params.id!, principal, requestId)
+        return new Response(null, {status: 204, headers: {"Cache-Control": "no-store"}})
       },
     },
 
@@ -421,6 +485,21 @@ export function createRoutes(kernel: StudioKernel, services: StudioServices): Ro
       safe: true,
       handler: ({principal}) => pipelines.ecosystem(principal),
     },
+    {
+      method: "GET",
+      pattern: ["pipelines", "diff"],
+      capability: "pipelines",
+      label: "GET /pipelines/diff",
+      safe: true,
+      handler: ({principal}) => pipelines.diff(principal),
+    },
+    {
+      method: "POST",
+      pattern: ["pipelines", "snapshot"],
+      capability: "pipelines",
+      label: "POST /pipelines/snapshot",
+      handler: ({principal, requestId}) => pipelines.snapshot(principal, requestId),
+    },
 
     // Architecture map (deterministic, no AI)
     {
@@ -536,6 +615,14 @@ export function createRoutes(kernel: StudioKernel, services: StudioServices): Ro
           requestId,
         )
       },
+    },
+    {
+      method: "GET",
+      pattern: ["debug", "logs"],
+      capability: "debug-tools",
+      label: "GET /debug/logs",
+      safe: true,
+      handler: ({principal}) => debug.logs(principal),
     },
     {
       method: "GET",

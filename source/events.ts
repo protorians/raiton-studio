@@ -7,6 +7,9 @@ export const STUDIO_EVENTS = {
   CRUD_CREATED: "StudioCrudCreated",
   CRUD_UPDATED: "StudioCrudUpdated",
   CRUD_DELETED: "StudioCrudDeleted",
+  SAVED_VIEW_CREATED: "StudioSavedViewCreated",
+  SAVED_VIEW_UPDATED: "StudioSavedViewUpdated",
+  SAVED_VIEW_DELETED: "StudioSavedViewDeleted",
   REPLAYED: "StudioReplayed",
   PLAYGROUND_RUN: "StudioPlaygroundRun",
   SEED_APPLIED: "StudioSeedApplied",
@@ -16,6 +19,7 @@ export const STUDIO_EVENTS = {
   HUB_CONTACTED: "StudioHubContacted",
   ARCHITECTURE_MAPPED: "StudioArchitectureMapped",
   ARCHITECTURE_EXPORTED: "StudioArchitectureExported",
+  PIPELINES_SNAPSHOT: "StudioPipelinesSnapshot",
   CONFIG_INVALID: "StudioConfigInvalid",
 } as const
 

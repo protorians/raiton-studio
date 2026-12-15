@@ -6,7 +6,7 @@
 
 **Family**: Application Services & DX  
 **Target framework**: Raiton `6.22.0-beta.48`  
-**Status**: `0.3.0` — all twelve capabilities implemented (server services, REST/GraphQL/MCP/CLI surfaces, React SPA, bilingual docs).
+**Status**: `0.4.0` — all twelve capabilities implemented (server services, REST/GraphQL/MCP/CLI surfaces, React SPA, bilingual docs).
 
 ## Overview
 
@@ -17,7 +17,7 @@
 | Capability | Description | Depends on | Status |
 |---|---|---|---|
 | `crud` | List, detail, create, update, delete screens generated from contract schemas. | — | Implemented |
-| `data-explorer` | Filters, server-side pagination/sort and controlled export. | `crud` | Implemented |
+| `data-explorer` | Filters, server-side pagination/sort, saved views and controlled export. | `crud` | Implemented |
 | `inspectors` | Queues, jobs, events, outbox, DLQ and audited replay. | `crud` | Implemented |
 | `playground` | Bounded command/query/route/MCP execution with budgets and history. | `crud` | Implemented |
 | `agent-console` | Run listing, detail, replay and approvals. | `playground` | Implemented |
@@ -35,11 +35,11 @@
 
 ## Surfaces
 
-- **REST**: `{basePath}/api/...` — session, manifest, resources CRUD, playground, inspectors, agents, pipelines, architecture, debug, observability, database, seeds, hub, MCP bridge, optional GraphQL.
+- **REST**: `{basePath}/api/...` — session, diagnostics, manifest, resources CRUD, saved views, playground, inspectors, agents, pipelines, architecture, debug, observability, database, seeds, hub, MCP bridge, optional GraphQL.
 - **GraphQL**: optional resolvers delegating to the same CQRS handlers and guards.
 - **MCP**: `studio.resources`, `studio.query`, `studio.inspect`, `studio.playground`, `studio.pipeline`, `studio.architecture`, `studio.observe`, `studio.database`, `studio.replay` with scopes, audit and rate limiting.
 - **CLI**: `raiton studio init | doctor | capabilities | serve | seed | hub | map`, readable and JSON output, stable exit codes.
-- **UI**: React + Vite SPA shipped in `dist/ui`, served under `studio.basePath`, five locales (`en`, `zh-CN`, `hi`, `es`, `fr`), bearer token kept in memory only.
+- **UI**: React + Vite SPA with overtrue/ui admin components (ui.overtrue.xyz) on Radix UI primitives, Arc (uiarc.dev) data components and a sidebar layout, shipped in `dist/ui`, served under `studio.basePath` with base-path deep links, five locales (`en`, `zh-CN`, `hi`, `es`, `fr`), bearer token kept in memory only. overtrue/ui `PageHeader`, `SectionCard`, `MetricGroup`, `StatCard`, `StatusBadge`, `EmptyState`, `FilterTabs`, `SearchField`, `JsonViewer`, `LogStream`, `RunSteps`, `Sparkline`, `ResourceProgress` and `ServiceMap` back headers, panels, metrics, statuses, empty states, filters, payload inspection, logs, agent traces and storage gauges; the `ServiceMap` card anatomy (icon tile, status dot with pulse, metadata line with separators, selection and degraded/down rings) illustrates the graph node cards in Architecture and Pipelines; Arc `CodeBlock` renders SQL plans; Arc `FilterToolbar` backs active filter chips across views; Arc `TreeView` renders the scanned files and folders in Architecture. Data explorer filters/sort/pagination/saved views persist in the URL and resource tables virtualize large result sets; pipelines and architecture render a layered node map with map/list/files toggle, animated source-to-target edge flows, zoom, full-page and fullscreen graph modes, filter toolbar and a details drawer alongside timeline, ecosystem and manifest diff; observability, debug, database, hub, agent traces and diagnostics (checks, migrations, compatibility and remediation) render dedicated panels.
 
 ## Quick start
 

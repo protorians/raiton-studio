@@ -13,7 +13,6 @@ import {STUDIO_ERRORS, StudioError, toStudioError} from "../errors.ts"
 import {type StudioServerHandle, startStudioServer} from "../http/server.ts"
 import {StudioKernel, StudioRuntime} from "../kernel.ts"
 import {renderArchitectureHtml} from "../services/architecture-render.ts"
-import {runDiagnostics} from "../services/diagnostics.ts"
 import {detectProjectOrm} from "../services/orm-detection.ts"
 import {
   ALL_STUDIO_SCOPES,
@@ -183,11 +182,7 @@ export class StudioCliService {
     try {
       const kernel = await this.kernel()
       const health = await kernel.health()
-      const diagnostics = runDiagnostics({
-        health,
-        environment: kernel.services.environment,
-        adapter: {name: "memory", version: STUDIO_VERSION},
-      })
+      const diagnostics = await kernel.diagnostics()
       return {
         code: diagnostics.healthy ? 0 : 2,
         message: diagnostics.healthy

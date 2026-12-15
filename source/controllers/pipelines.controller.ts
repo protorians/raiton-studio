@@ -31,4 +31,12 @@ export class PipelinesController {
   ecosystem(principal: StudioPrincipal) {
     return this.services.pipelines.ecosystem(principal)
   }
+
+  diff(principal: StudioPrincipal) {
+    return this.services.pipelines.diff(principal)
+  }
+
+  snapshot(principal: StudioPrincipal, requestId?: string) {
+    return this.services.pipelines.snapshot(principal, requestId)
+  }
 }

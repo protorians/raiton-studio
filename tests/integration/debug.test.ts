@@ -111,4 +111,18 @@ describe("US8 visual debug", () => {
     const response = await app.api("/debug/replay/req-2", {body: {}})
     expect(response.status).toBe(403)
   })
+
+  it("returns redacted log lines and requires the capability", async () => {
+    const adapter = new MemoryDebugAdapter(traces)
+    adapter.addLog({level: "info", message: "request handled", token: "fixture-log-secret"})
+    const app = createTestApp({}, {debug: adapter})
+    const response = await app.api("/debug/logs")
+    expect(response.status).toBe(200)
+    const logs = await response.json()
+    expect(logs).toHaveLength(1)
+    expect(logs[0].token).toBe("[REDACTED]")
+    expect(JSON.stringify(logs)).not.toContain("fixture-log-secret")
+    const disabled = createTestApp({capabilities: {debugTools: false}}, {debug: adapter})
+    expect((await disabled.api("/debug/logs")).status).toBe(404)
+  })
 })

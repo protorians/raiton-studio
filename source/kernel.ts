@@ -4,6 +4,7 @@ import path from "node:path"
 import {capabilityEnabled, enabledCapabilities, resolveAssetsDirectory, resolveStudioConfig} from "./config.ts"
 import {STUDIO_ERRORS, StudioError} from "./errors.ts"
 import {checkCompatibility} from "./services/compatibility.ts"
+import {type DiagnosticReport, runDiagnostics} from "./services/diagnostics.ts"
 import {type StudioServiceOptions, StudioServices} from "./services/index.ts"
 import type {ResourceRegistration} from "./services/resources.ts"
 import type {SeedPackDefinition} from "./services/seeds.ts"
@@ -130,6 +131,27 @@ export class StudioKernel {
       await listener(name, envelope, context)
     }
     if (this.options.emit) await this.options.emit(name, envelope, context)
+  }
+
+  /**
+   * Full diagnostic report shared by `raiton studio doctor` and `GET /diagnostics`.
+   * Pending migrations are reported but never applied.
+   */
+  async diagnostics(): Promise<DiagnosticReport> {
+    const health = await this.health()
+    return runDiagnostics(
+      {
+        health,
+        environment: this.services.environment,
+        adapter: this.options.adapter ?? {name: "memory", version: STUDIO_VERSION},
+        migrations: this.options.migrations,
+        providers: this.options.providers,
+        quotas: this.options.quotas,
+        contractVersion: this.options.contractVersion,
+        expectedContractVersion: this.options.expectedContractVersion,
+      },
+      this.now,
+    )
   }
 
   async health(): Promise<StudioHealthReport> {

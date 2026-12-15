@@ -31,13 +31,13 @@ Maintain the contract-driven back office and developer console for the Raiton fr
 | `source/artifacts.ts` | Artifacts exposed to the Raiton bridge. |
 | `source/ports/` | Store, debug, inspectors/agents, metrics/storage, database ports. |
 | `source/adapters/memory/` | Deterministic in-memory adapters; `adapters/orm/` optional ORM metadata adapters. |
-| `source/services/` | Auth, audit, redaction, security, assets, manifest, session, resources, CRUD, inspectors, playground, seeds, pipelines, architecture (deterministic scan + Archify-compatible IR + standalone HTML renderer), debug, observability, database, hub, hooks, diagnostics, openapi. |
+| `source/services/` | Auth, audit, redaction, security, assets, manifest, session, resources, saved views, CRUD, inspectors, playground, seeds, pipelines, architecture (deterministic scan + Archify-compatible IR + standalone HTML renderer), debug, observability, database, hub, hooks, diagnostics, openapi. |
 | `source/cqrs/` | Shared CQRS bus. |
 | `source/controllers/` | REST route definitions and per-family controllers. |
 | `source/http/` | Helpers, error mapping and the fetch/HTTP server handler. |
 | `source/mcp/` and `source/graphql/` | MCP tools + policy and optional GraphQL resolvers. |
 | `source/cli/` + `source/commands/` + `source/bin/` | `raiton studio ...` CLI, JSON output and standalone binary. |
-| `ui/` | React + Vite + Tailwind SPA; built into `dist/ui`. |
+| `ui/` | React + Vite + Tailwind SPA built with overtrue/ui (ui.overtrue.xyz) admin components on Radix UI primitives and a sidebar shell; `ui/components.json` configures the `@overtrue` registry, vendored under `ui/src/components/overtrue/`; built into `dist/ui`. |
 | `tests/` | Bun tests: unit, integration, contracts, security, performance, CLI. |
 | `ui/src/**/*.test.tsx` | Vitest UI tests (do not place `*.test.tsx` under `ui/src/tests/`; Bun's `bun test tests` path filter would pick them up). |
 | `docs/` | Bilingual guides (English default, `.fr.md` for French). |

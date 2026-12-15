@@ -71,6 +71,97 @@ describe("architecture map capability", () => {
     expect(JSON.stringify({...second, generatedAt: "fixed"})).toBe(first)
   })
 
+  it("enriches scanned artifacts with routes, guards, metadata and external dependencies", async () => {
+    const dir = fixtureProject()
+    fs.writeFileSync(
+      path.join(dir, "source", "orders.controller.ts"),
+      `import {z} from "zod"
+@Controllable("/orders")
+export class OrdersController {
+  constructor(private readonly orders: OrdersService) {}
+  @UseGuards(AuthGuard)
+  @Roles("admin")
+  @Get("/")
+  list() { return this.orders.find() }
+  @HttpCode(201)
+  @Post("/")
+  create() { return z.object({}) }
+  @Inject("AUDIT")
+  private async normalize(@Inject("LIMIT") limit: number = 10, ...tags: string[]): Promise<void> {}
+}
+`,
+    )
+    fs.writeFileSync(
+      path.join(dir, "source", "orders.entity.ts"),
+      `@Entity({table: "orders"})\nexport class OrderEntity {\n  id: string = ""\n}\n`,
+    )
+    const app = createTestApp({}, {workdir: dir})
+    const graph = await app.kernel.services.architecture.map(app.principal)
+
+    const route = graph.nodes.find((node) => node.label === "GET /orders")
+    expect(route?.kind).toBe("route")
+    expect(route?.file).toBe("source/orders.controller.ts")
+    expect(route?.metadata).toMatchObject({
+      method: "GET",
+      path: "/orders",
+      controller: "OrdersController",
+      handler: "list",
+      guards: ["AuthGuard"],
+      roles: ["admin"],
+    })
+    expect(typeof route?.metadata?.line).toBe("number")
+    const createRoute = graph.nodes.find((node) => node.label === "POST /orders")
+    expect(createRoute?.metadata).toMatchObject({statusCode: 201})
+    const controller = graph.nodes.find((node) => node.label === "OrdersController")
+    expect(controller?.metadata).toMatchObject({
+      prefix: "/orders",
+      dependencies: ["OrdersService"],
+      dependencyCount: 1,
+      methods: ["list", "create", "normalize"],
+      methodCount: 3,
+    })
+    expect(controller?.metadata?.methodDetails).toEqual([
+      expect.objectContaining({name: "list", visibility: "public", decorators: ["UseGuards", "Roles", "Get"]}),
+      expect.objectContaining({name: "create", visibility: "public", decorators: ["HttpCode", "Post"]}),
+      expect.objectContaining({
+        name: "normalize",
+        visibility: "private",
+        async: true,
+        decorators: ["Inject"],
+        returnType: "Promise<void>",
+        parameters: [
+          {name: "limit", type: "number", defaultValue: "10", decorators: ["Inject"]},
+          {name: "tags", type: "string[]", rest: true},
+        ],
+      }),
+    ])
+    expect(Array.isArray(controller?.metadata?.routes)).toBe(true)
+    expect(graph.nodes.some((node) => node.kind === "guard" && node.label === "AuthGuard")).toBe(true)
+    expect(
+      graph.edges.some(
+        (edge) => edge.source === route?.id && edge.target.includes("AuthGuard") && edge.kind === "uses",
+      ),
+    ).toBe(true)
+    const entity = graph.nodes.find((node) => node.label === "OrderEntity")
+    expect(entity).toMatchObject({
+      kind: "entity",
+      layer: "domain",
+      metadata: {table: "orders"},
+    })
+    const external = graph.nodes.find((node) => node.kind === "external" && node.label === "zod")
+    expect(external?.metadata).toMatchObject({package: "zod", specifiers: ["zod"], imports: ["z"]})
+    expect(
+      graph.edges.some(
+        (edge) => edge.source === controller?.id && edge.target === external?.id && edge.kind === "uses",
+      ),
+    ).toBe(true)
+    const scheduler = graph.nodes.find((node) => node.label === "OrdersScheduler")
+    expect(scheduler?.metadata?.schedules).toEqual([
+      {kind: "cron", expression: "0 * * * *", name: "cleanup", queue: "emails"},
+    ])
+    expect(scheduler?.metadata?.queue).toBe("emails")
+  })
+
   it("merges a live artifact manifest with injection, events, queues and CQRS", async () => {
     const dir = tempDir()
     dirs.push(dir)

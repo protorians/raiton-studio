@@ -52,6 +52,11 @@ export function buildOpenApiDocument(basePath = "/studio"): OpenApiDocument {
         "401": errorResponse("Error", "Unauthorized"),
       }),
     },
+    "/diagnostics": {
+      get: op("getDiagnostics", "Configuration, adapter, migration and compatibility diagnostics", ["session"], {
+        "200": ok({type: "object", additionalProperties: true}),
+      }),
+    },
     "/manifest": {
       get: op("getManifest", "Filtered manifest for the UI", ["manifest"], {
         "200": ok({$ref: "#/components/schemas/Manifest"}),
@@ -128,6 +133,36 @@ export function buildOpenApiDocument(basePath = "/studio"): OpenApiDocument {
     "/resources/{module}/{resource}/export": {
       post: op("exportResourceItems", "Controlled export", ["resources"], {
         "200": ok({type: "object", additionalProperties: true}),
+      }),
+    },
+    "/saved-views": {
+      get: op(
+        "listSavedViews",
+        "Saved data-explorer views",
+        ["resources"],
+        {"200": ok({type: "array", items: {$ref: "#/components/schemas/SavedView"}})},
+        {
+          parameters: [
+            {name: "resourceId", in: "query", schema: {type: "string"}},
+            {name: "shared", in: "query", schema: {type: "boolean"}},
+          ],
+        },
+      ),
+      post: op("createSavedView", "Save an explorer view", ["resources"], {
+        "201": ok({$ref: "#/components/schemas/SavedView"}),
+        "422": errorResponse("Error", "Validation"),
+      }),
+    },
+    "/saved-views/{id}": {
+      get: op("getSavedView", "Saved view detail", ["resources"], {
+        "200": ok({$ref: "#/components/schemas/SavedView"}),
+        "404": errorResponse("Error", "Not found"),
+      }),
+      patch: op("updateSavedView", "Update a saved view", ["resources"], {
+        "200": ok({$ref: "#/components/schemas/SavedView"}),
+      }),
+      delete: op("deleteSavedView", "Delete a saved view", ["resources"], {
+        "204": {description: "Deleted"},
       }),
     },
     "/playground/run": {
@@ -236,6 +271,16 @@ export function buildOpenApiDocument(basePath = "/studio"): OpenApiDocument {
         "200": ok({type: "object", additionalProperties: true}),
       }),
     },
+    "/pipelines/diff": {
+      get: op("getManifestDiff", "Manifest and contract diff against the last baseline", ["pipelines"], {
+        "200": ok({$ref: "#/components/schemas/ManifestDiff"}),
+      }),
+    },
+    "/pipelines/snapshot": {
+      post: op("snapshotManifest", "Capture the current manifest as the diff baseline", ["pipelines"], {
+        "200": ok({type: "object", properties: {capturedAt: {type: "string"}}}),
+      }),
+    },
     "/architecture/map": {
       get: op(
         "getArchitectureMap",
@@ -322,6 +367,11 @@ export function buildOpenApiDocument(basePath = "/studio"): OpenApiDocument {
           },
         },
       ),
+    },
+    "/debug/logs": {
+      get: op("listDebugLogs", "Redacted log lines", ["debug"], {
+        "200": ok({type: "array", items: {type: "object", additionalProperties: true}}),
+      }),
     },
     "/debug/logs/stream": {
       get: op("streamDebugLogs", "Redacted logs SSE stream", ["debug"], {"200": {description: "SSE stream"}}),
@@ -545,6 +595,23 @@ export function buildOpenApiDocument(basePath = "/studio"): OpenApiDocument {
           type: "object",
           properties: {run: {type: "object", additionalProperties: true}, output: {}},
         },
+        SavedView: {
+          type: "object",
+          required: ["id", "resourceId", "name", "columns", "filters", "sort", "ownerId", "shared"],
+          properties: {
+            id: {type: "string"},
+            resourceId: {type: "string"},
+            name: {type: "string"},
+            columns: {type: "array", items: {type: "string"}},
+            filters: {type: "array", items: {type: "object", additionalProperties: true}},
+            sort: {type: "array", items: {type: "object", additionalProperties: true}},
+            ownerId: {type: "string"},
+            tenantId: {type: "string", nullable: true},
+            shared: {type: "boolean"},
+            createdAt: {type: "string"},
+          },
+        },
+        ManifestDiff: {type: "object", additionalProperties: true},
         RoutePipeline: {type: "object", additionalProperties: true},
         RequestTrace: {type: "object", additionalProperties: true},
         MetricsWindow: {type: "object", additionalProperties: true},

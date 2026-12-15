@@ -28,6 +28,7 @@ export type ArchitectureNodeKind =
   | "agent"
   | "kit"
   | "resource"
+  | "entity"
   | "socket"
   | "mcp"
   | "adapter"
@@ -204,6 +205,7 @@ const LAYER_BY_KIND: Record<ArchitectureNodeKind, ArchitectureLayer> = {
   handler: "application",
   agent: "application",
   resource: "application",
+  entity: "domain",
   command: "messaging",
   query: "messaging",
   event: "messaging",
@@ -234,6 +236,7 @@ const CLASS_KINDS = new Set<ArchitectureNodeKind>([
   "module",
   "agent",
   "kit",
+  "entity",
   "adapter",
   "socket",
   "mcp",
@@ -263,17 +266,27 @@ const ARTIFACT_TYPE_KINDS: Record<string, ArchitectureNodeKind> = {
   "query-handler": "handler",
   "cqrs-handler": "handler",
   handler: "handler",
+  command: "command",
+  query: "query",
   module: "module",
   agent: "agent",
   kit: "kit",
+  resource: "resource",
+  entity: "entity",
+  model: "entity",
   socket: "socket",
-  mcp: "mcp",
+  "mcp-server": "mcp",
+  mcpserver: "mcp",
+  bridge: "bridge",
   adapter: "adapter",
   provider: "adapter",
   strategy: "adapter",
   "use-case": "service",
+  usecase: "service",
   guard: "guard",
   resolver: "controller",
+  gateway: "controller",
+  websocket: "socket",
 }
 
 const DECORATOR_KINDS: Record<string, ArchitectureNodeKind> = {
@@ -292,6 +305,16 @@ const DECORATOR_KINDS: Record<string, ArchitectureNodeKind> = {
   Agent: "agent",
   Kit: "kit",
   Injectable: "service",
+  Entity: "entity",
+  Resource: "resource",
+  Middleware: "middleware",
+  Guard: "guard",
+  Adapter: "adapter",
+  Provider: "adapter",
+  Strategy: "adapter",
+  Processor: "processor",
+  Command: "command",
+  Query: "query",
 }
 
 const ARTIFACT_KIND_MAP: Record<string, ArchitectureNodeKind> = {
@@ -406,6 +429,52 @@ function arrayOption(args: string, key: string): string[] {
     if (value) values.push(value)
   }
   return values
+}
+
+function numberOption(args: string, key: string): number | undefined {
+  const match = new RegExp(`${escapeRegExp(key)}\\s*:\\s*(-?\\d+)`).exec(args)
+  return match ? Number(match[1]) : undefined
+}
+
+function booleanOption(args: string, key: string): boolean | undefined {
+  const match = new RegExp(`${escapeRegExp(key)}\\s*:\\s*(true|false)`).exec(args)
+  return match ? match[1] === "true" : undefined
+}
+
+function listArgValues(args: string): string[] {
+  const values: string[] = []
+  for (const part of splitTopLevel(args)) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    const quoted = /^['"`]([^'"`]+)['"`]/.exec(trimmed)
+    if (quoted) {
+      values.push(quoted[1]!)
+      continue
+    }
+    if (/^[A-Za-z_][\w.]*$/.test(trimmed)) {
+      values.push(trimmed.split(".").pop() ?? trimmed)
+    }
+  }
+  return [...new Set(values)]
+}
+
+function stringArgs(args: string): string[] {
+  const values: string[] = []
+  for (const part of splitTopLevel(args)) {
+    const quoted = /^['"`]([^'"`]*)['"`]/.exec(part.trim())
+    if (quoted) values.push(quoted[1]!)
+  }
+  return values
+}
+
+function scalarArg(args: string): string | undefined {
+  const trimmed = args.trim()
+  if (!trimmed) return undefined
+  const quoted = /^['"`]([^'"`]*)['"`]/.exec(trimmed)
+  if (quoted) return quoted[1]
+  const number = /^-?\d+/.exec(trimmed)
+  if (number) return number[0]
+  return firstIdentifierArg(trimmed)
 }
 
 function firstStringArg(args: string): string | undefined {
@@ -546,10 +615,14 @@ function splitTopLevel(content: string, delimiter = ","): string[] {
 
 function guessKind(name: string): ArchitectureNodeKind {
   const lower = name.toLowerCase()
-  if (lower.endsWith("controller")) return "controller"
+  if (lower.endsWith("controller") || lower.endsWith("resolver") || lower.endsWith("gateway")) return "controller"
   if (lower.endsWith("middleware")) return "middleware"
   if (lower.endsWith("subscriber") || lower.endsWith("listener") || lower.endsWith("consumer")) return "subscriber"
-  if (lower.endsWith("handler")) return "handler"
+  if (lower.endsWith("commandhandler") || lower.endsWith("queryhandler") || lower.endsWith("handler")) return "handler"
+  if (lower.endsWith("command")) return "command"
+  if (lower.endsWith("query")) return "query"
+  if (lower.endsWith("event")) return "event"
+  if (lower.endsWith("entity") || lower.endsWith("model")) return "entity"
   if (lower.endsWith("plugin")) return "plugin"
   if (lower.endsWith("repository")) return "repository"
   if (lower.endsWith("scheduler")) return "scheduler"
@@ -557,6 +630,7 @@ function guessKind(name: string): ArchitectureNodeKind {
   if (lower.endsWith("module")) return "module"
   if (lower.endsWith("agent")) return "agent"
   if (lower.endsWith("kit")) return "kit"
+  if (lower.endsWith("resource")) return "resource"
   if (lower.endsWith("adapter") || lower.endsWith("provider") || lower.endsWith("strategy")) return "adapter"
   if (lower.endsWith("guard")) return "guard"
   if (lower.endsWith("hook")) return "hook"
@@ -583,6 +657,49 @@ function decoratorKind(decorators: DecoratorToken[]): ArchitectureNodeKind | und
   return undefined
 }
 
+function manifestEntryName(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim()) return value.trim()
+  if (!value || typeof value !== "object") return undefined
+  const record = value as Record<string, unknown>
+  for (const key of ["name", "id", "phase", "queue", "event", "path"]) {
+    const candidate = record[key]
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim()
+  }
+  return undefined
+}
+
+function manifestNames(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const names: string[] = []
+  for (const entry of value) {
+    const name = manifestEntryName(entry)
+    if (name && !names.includes(name)) names.push(name)
+  }
+  return names
+}
+
+function schemaOutline(schema: unknown): Record<string, unknown> | undefined {
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return undefined
+  const record = schema as Record<string, unknown>
+  const outline: Record<string, unknown> = {}
+  if (typeof record.type === "string") outline.type = record.type
+  if (Array.isArray(record.required)) {
+    const required = record.required.filter((entry): entry is string => typeof entry === "string")
+    if (required.length > 0) outline.required = required
+  }
+  if (record.properties && typeof record.properties === "object" && !Array.isArray(record.properties)) {
+    outline.fields = Object.keys(record.properties as Record<string, unknown>)
+  }
+  return Object.keys(outline).length > 0 ? outline : undefined
+}
+
+interface ScannedRoute {
+  method: string
+  path: string
+  handler: string
+  metadata?: Record<string, unknown>
+}
+
 interface ScannedClass {
   name: string
   kind: ArchitectureNodeKind
@@ -590,13 +707,19 @@ interface ScannedClass {
   relative: string
   decorators: DecoratorToken[]
   dependencies: string[]
-  routes: Array<{method: string; path: string; handler: string}>
+  routes: ScannedRoute[]
   events: string[]
   messages: Array<{kind: "command" | "query"; name: string}>
   metadata: Record<string, unknown>
   requires: string[]
+  guards: string[]
   hookTarget?: string
   bridgeSymbols?: string[]
+}
+
+interface ScannedExternalImport {
+  specifiers: string[]
+  symbols: string[]
 }
 
 interface ScannedFile {
@@ -604,9 +727,29 @@ interface ScannedFile {
   absolute: string
   isBridge: boolean
   imports: Map<string, string>
+  externalImports: Map<string, ScannedExternalImport>
   classes: ScannedClass[]
   importedFiles: Set<string>
   bridgeSymbols: string[]
+}
+
+function packageNameFromSpecifier(specifier: string): string | undefined {
+  if (
+    !specifier ||
+    specifier.startsWith(".") ||
+    specifier.startsWith("/") ||
+    specifier.startsWith("@/") ||
+    specifier.startsWith("~/") ||
+    specifier.startsWith("#") ||
+    specifier.startsWith("node:") ||
+    specifier.startsWith("bun:") ||
+    specifier.includes(":")
+  ) {
+    return undefined
+  }
+  const segments = specifier.split("/")
+  if (specifier.startsWith("@")) return segments.length >= 2 ? `${segments[0]}/${segments[1]}` : undefined
+  return segments[0] || undefined
 }
 
 function resolveImportFile(fromFile: string, specifier: string): string | null {
@@ -663,9 +806,13 @@ function parseImportClause(clause: string): Array<{local: string; imported: stri
   return entries
 }
 
-function parseImports(content: string, file: string): {imports: Map<string, string>; resolved: Set<string>} {
+function parseImports(
+  content: string,
+  file: string,
+): {imports: Map<string, string>; resolved: Set<string>; externalImports: Map<string, ScannedExternalImport>} {
   const imports = new Map<string, string>()
   const resolved = new Set<string>()
+  const external = new Map<string, {specifiers: Set<string>; symbols: Set<string>}>()
   const patterns = [
     /import\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g,
     /export\s+(?:type\s+)?\{([\s\S]*?)\}\s+from\s+["']([^"']+)["']/g,
@@ -675,14 +822,31 @@ function parseImports(content: string, file: string): {imports: Map<string, stri
       const clause = match[1] ?? ""
       const specifier = match[2] ?? ""
       const target = resolveImportFile(file, specifier)
-      if (!target) continue
-      resolved.add(target)
-      for (const entry of parseImportClause(clause)) {
-        imports.set(entry.local, target)
+      if (target) {
+        resolved.add(target)
+        for (const entry of parseImportClause(clause)) {
+          imports.set(entry.local, target)
+        }
+        continue
       }
+      const packageName = packageNameFromSpecifier(specifier)
+      if (!packageName) continue
+      const entry = external.get(packageName) ?? {specifiers: new Set<string>(), symbols: new Set<string>()}
+      entry.specifiers.add(specifier)
+      for (const clauseEntry of parseImportClause(clause)) {
+        entry.symbols.add(clauseEntry.imported === "default" ? clauseEntry.local : clauseEntry.imported)
+      }
+      external.set(packageName, entry)
     }
   }
-  return {imports, resolved}
+  const externalImports = new Map<string, ScannedExternalImport>()
+  for (const [packageName, entry] of [...external.entries()].sort(([left], [right]) => left.localeCompare(right))) {
+    externalImports.set(packageName, {
+      specifiers: [...entry.specifiers].sort(),
+      symbols: [...entry.symbols].sort(),
+    })
+  }
+  return {imports, resolved, externalImports}
 }
 
 function parseConstructorDependencies(body: string, injectProperties: boolean): string[] {
@@ -712,7 +876,7 @@ function parseConstructorDependencies(body: string, injectProperties: boolean): 
   }
   if (injectProperties) {
     const propertyPattern =
-      /@Inject\s*\(([^)]*)\)\s*(?:(?:public|private|protected|readonly|declare|override)\s+)*([A-Za-z_]\w*)\s*:\s*([A-Za-z_][\w.]*)/g
+      /^[ \t]*@Inject\s*\(([^)]*)\)\s*(?:(?:public|private|protected|readonly|declare|override)\s+)*([A-Za-z_]\w*)\s*:\s*([A-Za-z_][\w.]*)[ \t]*(?:;|$)/gm
     for (const match of body.matchAll(propertyPattern)) {
       const raw = match[1]!.trim()
       const token =
@@ -752,6 +916,485 @@ function parseMethodNameAfter(content: string, decoratorEnd: number): string | u
   return match?.[1]
 }
 
+function lineNumberAt(content: string, offset: number): number {
+  return content.slice(0, Math.max(0, offset)).split("\n").length
+}
+
+function decoratorBlockFor(content: string, decorators: DecoratorToken[], target: DecoratorToken): DecoratorToken[] {
+  const index = decorators.findIndex((decorator) => decorator.start === target.start && decorator.end === target.end)
+  if (index < 0) return [target]
+  const block: DecoratorToken[] = [target]
+  let cursorStart = target.start
+  for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+    const previous = decorators[cursor]!
+    if (!/^\s*$/.test(content.slice(previous.end, cursorStart))) break
+    block.unshift(previous)
+    cursorStart = previous.start
+  }
+  let cursorEnd = target.end
+  for (let cursor = index + 1; cursor < decorators.length; cursor += 1) {
+    const next = decorators[cursor]!
+    if (!/^\s*$/.test(content.slice(cursorEnd, next.start))) break
+    block.push(next)
+    cursorEnd = next.end
+  }
+  return block
+}
+
+function memberDecoratorMetadata(tokens: DecoratorToken[]): Record<string, unknown> {
+  const metadata: Record<string, unknown> = {}
+  const guards: string[] = []
+  const roles: string[] = []
+  const scopes: string[] = []
+  const interceptors: string[] = []
+  const pipes: string[] = []
+  const headers: Record<string, string> = {}
+  const decorators: string[] = []
+  for (const token of tokens) {
+    if (ROUTE_DECORATORS[token.name]) continue
+    if (!decorators.includes(token.name)) decorators.push(token.name)
+    if (token.name === "UseGuards") guards.push(...listArgValues(token.args))
+    else if (token.name === "UseInterceptors") interceptors.push(...listArgValues(token.args))
+    else if (token.name === "UsePipes") pipes.push(...listArgValues(token.args))
+    else if (token.name === "Roles") roles.push(...listArgValues(token.args))
+    else if (token.name === "Scopes" || token.name === "RequireScope") scopes.push(...listArgValues(token.args))
+    else if (token.name === "Public") metadata.public = true
+    else if (token.name === "HttpCode") {
+      const code = Number(scalarArg(token.args))
+      if (Number.isFinite(code) && code > 0) metadata.statusCode = code
+    } else if (token.name === "Version") {
+      const version = scalarArg(token.args)
+      if (version) metadata.version = version
+    } else if (token.name === "Header") {
+      const [headerName, headerValue] = stringArgs(token.args)
+      if (headerName && headerValue !== undefined) headers[headerName] = headerValue
+    }
+  }
+  if (guards.length > 0) metadata.guards = [...new Set(guards)]
+  if (roles.length > 0) metadata.roles = [...new Set(roles)]
+  if (scopes.length > 0) metadata.scopes = [...new Set(scopes)]
+  if (interceptors.length > 0) metadata.interceptors = [...new Set(interceptors)]
+  if (pipes.length > 0) metadata.pipes = [...new Set(pipes)]
+  if (Object.keys(headers).length > 0) metadata.headers = headers
+  if (decorators.length > 0) metadata.decorators = decorators
+  return metadata
+}
+
+const METHOD_KEYWORDS = new Set([
+  "if",
+  "for",
+  "while",
+  "switch",
+  "catch",
+  "function",
+  "return",
+  "new",
+  "await",
+  "typeof",
+  "super",
+  "this",
+  "do",
+  "else",
+  "try",
+  "throw",
+  "delete",
+  "void",
+  "yield",
+  "in",
+  "of",
+  "instanceof",
+])
+
+interface ScannedMethodParameter {
+  name: string
+  type?: string
+  optional?: boolean
+  rest?: boolean
+  defaultValue?: string
+  decorators?: string[]
+}
+
+interface ScannedMethod {
+  name: string
+  visibility: "public" | "protected" | "private"
+  static?: boolean
+  async?: boolean
+  abstract?: boolean
+  override?: boolean
+  accessor?: "get" | "set"
+  optional?: boolean
+  decorators?: string[]
+  parameters: ScannedMethodParameter[]
+  returnType?: string
+  line?: number
+}
+
+function skipTrivia(content: string, start: number): number {
+  let index = start
+  while (index < content.length) {
+    const char = content[index]
+    if (/\s/.test(char!)) {
+      index += 1
+      continue
+    }
+    if (char === "/" && content[index + 1] === "/") {
+      const newline = content.indexOf("\n", index + 2)
+      index = newline < 0 ? content.length : newline + 1
+      continue
+    }
+    if (char === "/" && content[index + 1] === "*") {
+      const end = content.indexOf("*/", index + 2)
+      index = end < 0 ? content.length : end + 2
+      continue
+    }
+    break
+  }
+  return index
+}
+
+function findTopLevelDelimiter(text: string, delimiter: string): number {
+  let index = 0
+  let paren = 0
+  let brace = 0
+  let bracket = 0
+  let angle = 0
+  while (index < text.length) {
+    const char = text[index]
+    if (char === "/" && text[index + 1] === "/") {
+      const newline = text.indexOf("\n", index + 2)
+      index = newline < 0 ? text.length : newline + 1
+      continue
+    }
+    if (char === "/" && text[index + 1] === "*") {
+      const end = text.indexOf("*/", index + 2)
+      index = end < 0 ? text.length : end + 2
+      continue
+    }
+    if (char === "'" || char === '"' || char === "`") {
+      index = skipString(text, index)
+      continue
+    }
+    if (char === "(") paren += 1
+    else if (char === ")") paren = Math.max(0, paren - 1)
+    else if (char === "{") brace += 1
+    else if (char === "}") brace = Math.max(0, brace - 1)
+    else if (char === "[") bracket += 1
+    else if (char === "]") bracket = Math.max(0, bracket - 1)
+    else if (char === "<") angle += 1
+    else if (char === ">" && angle > 0 && text[index - 1] !== "=") angle -= 1
+    else if (
+      char === delimiter &&
+      paren === 0 &&
+      brace === 0 &&
+      bracket === 0 &&
+      angle === 0 &&
+      !(delimiter === "=" && text[index + 1] === ">")
+    ) {
+      return index
+    }
+    index += 1
+  }
+  return -1
+}
+
+function splitMethodParameters(content: string): string[] {
+  const output: string[] = []
+  let paren = 0
+  let brace = 0
+  let bracket = 0
+  let angle = 0
+  let start = 0
+  let index = 0
+  while (index < content.length) {
+    const char = content[index]
+    if (char === "/" && content[index + 1] === "/") {
+      const newline = content.indexOf("\n", index + 2)
+      index = newline < 0 ? content.length : newline + 1
+      continue
+    }
+    if (char === "/" && content[index + 1] === "*") {
+      const end = content.indexOf("*/", index + 2)
+      index = end < 0 ? content.length : end + 2
+      continue
+    }
+    if (char === "'" || char === '"' || char === "`") {
+      index = skipString(content, index)
+      continue
+    }
+    if (char === "(") paren += 1
+    else if (char === ")") paren = Math.max(0, paren - 1)
+    else if (char === "{") brace += 1
+    else if (char === "}") brace = Math.max(0, brace - 1)
+    else if (char === "[") bracket += 1
+    else if (char === "]") bracket = Math.max(0, bracket - 1)
+    else if (char === "<") angle += 1
+    else if (char === ">" && angle > 0 && content[index - 1] !== "=") angle -= 1
+    else if (char === "," && paren === 0 && brace === 0 && bracket === 0 && angle === 0) {
+      output.push(content.slice(start, index))
+      start = index + 1
+    }
+    index += 1
+  }
+  output.push(content.slice(start))
+  return output.map((part) => part.trim()).filter(Boolean)
+}
+
+function parseLeadingDecorators(text: string): {decorators: string[]; rest: string} {
+  const decorators: string[] = []
+  let rest = text.trim()
+  while (rest.startsWith("@")) {
+    const match = /^@([A-Za-z_][\w]*)/.exec(rest)
+    if (!match) break
+    decorators.push(match[1]!)
+    let cursor = match[0].length
+    cursor = skipTrivia(rest, cursor)
+    if (rest[cursor] === "(") {
+      const end = findMatching(rest, cursor, "(", ")")
+      if (end > cursor) cursor = end + 1
+      else break
+    }
+    rest = rest.slice(cursor).trim()
+  }
+  return {decorators, rest}
+}
+
+function parseMethodParameters(raw: string): ScannedMethodParameter[] {
+  const parameters: ScannedMethodParameter[] = []
+  for (const part of splitMethodParameters(raw)) {
+    if (parameters.length >= 24) break
+    const decorated = parseLeadingDecorators(part)
+    let rest = decorated.rest.replace(/^(?:(?:public|private|protected|readonly|override)\s+)+/, "")
+    if (!rest) continue
+    let isRest = false
+    if (rest.startsWith("...")) {
+      isRest = true
+      rest = rest.slice(3).trim()
+    }
+    let defaultValue: string | undefined
+    const equalsIndex = findTopLevelDelimiter(rest, "=")
+    if (equalsIndex >= 0) {
+      defaultValue = rest
+        .slice(equalsIndex + 1)
+        .trim()
+        .slice(0, 160)
+      rest = rest.slice(0, equalsIndex).trim()
+    }
+    const colonIndex = findTopLevelDelimiter(rest, ":")
+    let namePart = (colonIndex >= 0 ? rest.slice(0, colonIndex) : rest).trim()
+    let type: string | undefined =
+      colonIndex >= 0
+        ? rest
+            .slice(colonIndex + 1)
+            .trim()
+            .slice(0, 220)
+        : undefined
+    if (!type) type = undefined
+    let optional = false
+    if (namePart.endsWith("?")) {
+      optional = true
+      namePart = namePart.slice(0, -1).trim()
+    }
+    if (!namePart) continue
+    const parameter: ScannedMethodParameter = {name: namePart.slice(0, 120)}
+    if (type) parameter.type = type
+    if (optional) parameter.optional = true
+    if (isRest) parameter.rest = true
+    if (defaultValue) parameter.defaultValue = defaultValue
+    if (decorated.decorators.length > 0) parameter.decorators = [...new Set(decorated.decorators)]
+    parameters.push(parameter)
+  }
+  return parameters
+}
+
+function findReturnTypeEnd(body: string, start: number): number {
+  let index = start
+  let paren = 0
+  let bracket = 0
+  let angle = 0
+  while (index < body.length) {
+    const char = body[index]
+    if (char === "/" && body[index + 1] === "/") {
+      const newline = body.indexOf("\n", index + 2)
+      index = newline < 0 ? body.length : newline + 1
+      continue
+    }
+    if (char === "/" && body[index + 1] === "*") {
+      const end = body.indexOf("*/", index + 2)
+      index = end < 0 ? body.length : end + 2
+      continue
+    }
+    if (char === "'" || char === '"' || char === "`") {
+      index = skipString(body, index)
+      continue
+    }
+    if (char === "(") paren += 1
+    else if (char === ")") paren = Math.max(0, paren - 1)
+    else if (char === "[") bracket += 1
+    else if (char === "]") bracket = Math.max(0, bracket - 1)
+    else if (char === "<") angle += 1
+    else if (char === ">" && angle > 0 && body[index - 1] !== "=") angle -= 1
+    else if (paren === 0 && bracket === 0 && angle === 0) {
+      if (char === "{" && body[index - 1] !== "=") {
+        const previous = body.slice(start, index).trimEnd()
+        const previousChar = previous[previous.length - 1]
+        if (!previous || /[:|&<,(]$/.test(previousChar ?? "")) {
+          const end = findMatching(body, index, "{", "}")
+          if (end < 0) return index
+          index = end + 1
+          continue
+        }
+        return index
+      }
+      if (char === ";") return index
+      if (char === "=" && body[index + 1] !== ">") return index
+    }
+    index += 1
+  }
+  return index
+}
+
+function parseClassMethods(
+  body: string,
+  bodyOffset: number,
+  content: string,
+  decorators: DecoratorToken[],
+): ScannedMethod[] {
+  const methods: ScannedMethod[] = []
+  const seen = new Set<string>()
+  let index = 0
+  let depth = 0
+  let paren = 0
+  let bracket = 0
+  let atMemberStart = true
+  while (index < body.length) {
+    const char = body[index]
+    if (char === "/" && body[index + 1] === "/") {
+      const newline = body.indexOf("\n", index + 2)
+      if (newline < 0) break
+      index = newline + 1
+      if (depth === 0 && paren === 0 && bracket === 0) atMemberStart = true
+      continue
+    }
+    if (char === "/" && body[index + 1] === "*") {
+      const end = body.indexOf("*/", index + 2)
+      if (end < 0) break
+      if (body.slice(index, end + 2).includes("\n") && depth === 0 && paren === 0 && bracket === 0) {
+        atMemberStart = true
+      }
+      index = end + 2
+      continue
+    }
+    if (char === "'" || char === '"' || char === "`") {
+      index = skipString(body, index)
+      atMemberStart = false
+      continue
+    }
+    if (depth === 0 && paren === 0 && bracket === 0 && atMemberStart) {
+      if (char === "@") {
+        const decoratorMatch = /^@([A-Za-z_][\w]*)/.exec(body.slice(index))
+        if (decoratorMatch) {
+          index += decoratorMatch[0].length
+          const after = skipTrivia(body, index)
+          if (body[after] === "(") {
+            const end = findMatching(body, after, "(", ")")
+            index = end > after ? end + 1 : body.length
+          } else {
+            index = after
+          }
+          continue
+        }
+      }
+      if (/\s/.test(char!)) {
+        index += 1
+        continue
+      }
+      if (char === ";") {
+        index += 1
+        atMemberStart = true
+        continue
+      }
+      const match =
+        /^((?:(?:public|private|protected|static|async|override|readonly|abstract|declare)\s+)*)(?:(get|set)\s+)?(?:\*\s*)?([A-Za-z_$][\w$]*)\s*(?:<[^>\n]*>)?\s*(\?)?\s*\(/.exec(
+          body.slice(index),
+        )
+      if (match) {
+        const name = match[3]!
+        if (METHOD_KEYWORDS.has(name) || name === "constructor") {
+          atMemberStart = false
+          index += 1
+          continue
+        }
+        const open = index + match[0].lastIndexOf("(")
+        const close = findMatching(body, open, "(", ")")
+        if (close > open) {
+          const modifiers = new Set(match[1]!.split(/\s+/).filter(Boolean))
+          const visibility: ScannedMethod["visibility"] = modifiers.has("private")
+            ? "private"
+            : modifiers.has("protected")
+              ? "protected"
+              : "public"
+          const accessor = match[2] === "get" || match[2] === "set" ? match[2] : undefined
+          const methodDecorators = decoratorsAttachedTo(decorators, content, bodyOffset + index).map(
+            (decorator) => decorator.name,
+          )
+          let cursor = skipTrivia(body, close + 1)
+          let returnType: string | undefined
+          if (body[cursor] === ":") {
+            const typeStart = cursor + 1
+            const typeEnd = findReturnTypeEnd(body, typeStart)
+            returnType = body.slice(typeStart, typeEnd).trim().slice(0, 240) || undefined
+            cursor = skipTrivia(body, typeEnd)
+          }
+          let next = cursor + 1
+          if (body[cursor] === "{") {
+            const end = findMatching(body, cursor, "{", "}")
+            next = end > cursor ? end + 1 : body.length
+          } else if (body[cursor] === ";") {
+            next = cursor + 1
+          } else {
+            const semicolon = body.indexOf(";", cursor)
+            const newline = body.indexOf("\n", cursor)
+            const candidates = [semicolon, newline].filter((position) => position >= 0)
+            next = candidates.length > 0 ? Math.min(...candidates) + 1 : body.length
+          }
+          const key = `${accessor ?? "method"}:${name}`
+          if (!seen.has(key) && methods.length < 200) {
+            seen.add(key)
+            const method: ScannedMethod = {
+              name,
+              visibility,
+              parameters: parseMethodParameters(body.slice(open + 1, close)),
+              line: lineNumberAt(content, bodyOffset + index),
+            }
+            if (modifiers.has("static")) method.static = true
+            if (modifiers.has("async")) method.async = true
+            if (modifiers.has("abstract")) method.abstract = true
+            if (modifiers.has("override")) method.override = true
+            if (accessor) method.accessor = accessor
+            if (match[4] === "?") method.optional = true
+            if (methodDecorators.length > 0) method.decorators = [...new Set(methodDecorators)]
+            if (returnType) method.returnType = returnType
+            methods.push(method)
+          }
+          index = next
+          atMemberStart = true
+          continue
+        }
+      }
+      atMemberStart = false
+    }
+    if (char === "{") depth += 1
+    else if (char === "}") depth = Math.max(0, depth - 1)
+    else if (char === "(") paren += 1
+    else if (char === ")") paren = Math.max(0, paren - 1)
+    else if (char === "[") bracket += 1
+    else if (char === "]") bracket = Math.max(0, bracket - 1)
+    else if (char === "\n" && depth === 0 && paren === 0 && bracket === 0) atMemberStart = true
+    index += 1
+  }
+  return methods
+}
+
 function scanSourceFile(absolute: string, relative: string): ScannedFile | null {
   let content: string
   try {
@@ -764,12 +1407,12 @@ function scanSourceFile(absolute: string, relative: string): ScannedFile | null 
   const isBridge = /(^|[\\/])artifacts\.bridge\.[cm]?[jt]s$/.test(relative)
   const kindHint = fileArtifactKind(relative)
   const decorated =
-    /@(?:Controllable|Controller|Plugin|RaitonPlugin|EventSubscriber|CommandHandler|QueryHandler|Scheduler|McpServer|Socket|HookFor|Module|Agent|Kit|Injectable)\b/.test(
+    /@(?:Controllable|Controller|Plugin|RaitonPlugin|EventSubscriber|CommandHandler|QueryHandler|Scheduler|McpServer|Socket|HookFor|Module|Agent|Kit|Injectable|Entity|Resource|Middleware|Guard|Adapter|Provider|Strategy|Processor|Command|Query|Get|Post|Put|Patch|Delete|Head|Options|Trace|OnEvent|EventHandler|Cron|Every|Interval|Timeout|Task|McpTool|McpPrompt|McpResource|McpResourceTemplate|AgentTool|OnSocketEvent|OnSocketMessage|UseGuards)\b/.test(
       content,
     )
   if (!isBridge && !kindHint && !decorated) return null
 
-  const {imports, resolved} = parseImports(content, absolute)
+  const {imports, resolved, externalImports} = parseImports(content, absolute)
   const decorators = scanDecorators(content)
   const classes: ScannedClass[] = []
 
@@ -785,17 +1428,45 @@ function scanSourceFile(absolute: string, relative: string): ScannedFile | null 
     const decoratedKind = decoratorKind(classDecorators)
     const kind =
       decoratedKind && decoratedKind !== "service" ? decoratedKind : (kindHint ?? decoratedKind ?? guessKind(name))
-    const metadata: Record<string, unknown> = {}
-    const routes: Array<{method: string; path: string; handler: string}> = []
+    const metadata: Record<string, unknown> = {
+      line: lineNumberAt(content, classKeywordStart),
+      ...(kindHint ? {fileKind: kindHint} : {}),
+    }
+    const header = content.slice(classKeywordStart, braceIndex)
+    const extendsMatch = /\bextends\s+([A-Za-z_][\w.]*)/.exec(header)
+    if (extendsMatch?.[1]) metadata.extends = extendsMatch[1]
+    const implementsMatch = /\bimplements\s+([\s\S]+)$/.exec(header)
+    if (implementsMatch?.[1]) {
+      const implemented = splitTopLevel(implementsMatch[1])
+        .map((entry) => entry.replace(/<[\s\S]*$/, "").trim())
+        .filter((entry) => /^[A-Za-z_][\w.]*$/.test(entry))
+      if (implemented.length > 0) metadata.implements = implemented
+    }
+    const routes: ScannedRoute[] = []
     const events: string[] = []
     const messages: Array<{kind: "command" | "query"; name: string}> = []
     const requires: string[] = []
+    const guards: string[] = []
+    const roles: string[] = []
+    const scopes: string[] = []
     let hookTarget: string | undefined
-
     let prefix = ""
+
     for (const decorator of classDecorators) {
+      const description = stringOption(decorator.args, "description")
+      if (description && !metadata.description) metadata.description = description
+      requires.push(...arrayOption(decorator.args, "requires"))
       if (decorator.name === "Controllable" || decorator.name === "Controller") {
         prefix = firstStringArg(decorator.args) ?? stringOption(decorator.args, "prefix") ?? ""
+        if (prefix) metadata.prefix = prefix
+      } else if (decorator.name === "UseGuards") {
+        guards.push(...listArgValues(decorator.args))
+      } else if (decorator.name === "Roles") {
+        roles.push(...listArgValues(decorator.args))
+      } else if (decorator.name === "Scopes" || decorator.name === "RequireScope") {
+        scopes.push(...listArgValues(decorator.args))
+      } else if (decorator.name === "Public") {
+        metadata.public = true
       } else if (
         decorator.name === "Plugin" ||
         decorator.name === "RaitonPlugin" ||
@@ -808,42 +1479,108 @@ function scanSourceFile(absolute: string, relative: string): ScannedFile | null 
       ) {
         const optionName = firstStringArg(decorator.args)
         if (optionName) metadata.decoratorName = optionName
-        const description = stringOption(decorator.args, "description")
-        if (description) metadata.description = description
         const queue = stringOption(decorator.args, "queue")
         if (queue) metadata.queue = queue
-        const routePath = decorator.name === "McpServer" ? stringOption(decorator.args, "path") : undefined
-        if (routePath) metadata.path = routePath
-        const transport = stringOption(decorator.args, "transport")
-        if (transport) metadata.transport = transport
-        const model = stringOption(decorator.args, "model")
-        if (model) metadata.model = model
-        const provider = stringOption(decorator.args, "provider")
-        if (provider) metadata.provider = provider
-        requires.push(...arrayOption(decorator.args, "requires"))
+        const version = stringOption(decorator.args, "version")
+        if (version) metadata.version = version
+        const provides = arrayOption(decorator.args, "provides")
+        if (provides.length > 0) metadata.provides = provides
+        if (decorator.name === "Plugin" || decorator.name === "RaitonPlugin") {
+          const hooks = arrayOption(decorator.args, "hooks")
+          if (hooks.length > 0) metadata.hooks = hooks
+        }
+        if (decorator.name === "Agent") {
+          const model = stringOption(decorator.args, "model")
+          if (model) metadata.model = model
+          const provider = stringOption(decorator.args, "provider")
+          if (provider) metadata.provider = provider
+          const maxSteps = numberOption(decorator.args, "maxSteps")
+          if (maxSteps !== undefined) metadata.maxSteps = maxSteps
+          const tools = arrayOption(decorator.args, "tools")
+          if (tools.length > 0) metadata.tools = tools
+          const guardrails = arrayOption(decorator.args, "guardrails")
+          if (guardrails.length > 0) metadata.guardrails = guardrails
+        }
+        if (decorator.name === "Kit") {
+          const resources = arrayOption(decorator.args, "resources")
+          if (resources.length > 0) metadata.resources = resources
+        }
+        if (decorator.name === "Module") {
+          const importsList = arrayOption(decorator.args, "imports")
+          if (importsList.length > 0) requires.push(...importsList)
+          const providers = arrayOption(decorator.args, "providers")
+          if (providers.length > 0) metadata.providers = providers
+          const controllers = arrayOption(decorator.args, "controllers")
+          if (controllers.length > 0) metadata.controllers = controllers
+          const exportsList = arrayOption(decorator.args, "exports")
+          if (exportsList.length > 0) metadata.exports = exportsList
+        }
+        if (decorator.name === "McpServer") {
+          const routePath = stringOption(decorator.args, "path")
+          if (routePath) metadata.path = routePath
+          const transport = stringOption(decorator.args, "transport")
+          if (transport) metadata.transport = transport
+        }
+        if (decorator.name === "EventSubscriber") {
+          const subscribedEvents = arrayOption(decorator.args, "events")
+          if (subscribedEvents.length > 0) metadata.subscribedEvents = subscribedEvents
+        }
       } else if (decorator.name === "CommandHandler" || decorator.name === "QueryHandler") {
         const reference = firstStringArg(decorator.args) ?? firstIdentifierArg(decorator.args)
         if (reference) {
           messages.push({kind: decorator.name === "CommandHandler" ? "command" : "query", name: reference})
         }
       } else if (decorator.name === "HookFor") {
-        hookTarget = firstIdentifierArg(decorator.args)
+        hookTarget = firstStringArg(decorator.args) ?? firstIdentifierArg(decorator.args)
       } else if (decorator.name === "Socket") {
         const namespace = firstStringArg(decorator.args)
         if (namespace) metadata.namespace = namespace
+        const routePath = stringOption(decorator.args, "path")
+        if (routePath) metadata.path = routePath
+        const transport = stringOption(decorator.args, "transport")
+        if (transport) metadata.transport = transport
+      } else if (decorator.name === "Entity") {
+        const table = stringOption(decorator.args, "table") ?? firstStringArg(decorator.args)
+        if (table) metadata.table = table
+      } else if (decorator.name === "Resource") {
+        const resourceName = firstStringArg(decorator.args)
+        if (resourceName) metadata.decoratorName = resourceName
+      } else if (decorator.name === "Command" || decorator.name === "Query") {
+        const reference = firstStringArg(decorator.args) ?? firstIdentifierArg(decorator.args)
+        if (reference) metadata.messageName = reference
+      } else if (
+        decorator.name === "Middleware" ||
+        decorator.name === "Guard" ||
+        decorator.name === "Adapter" ||
+        decorator.name === "Provider" ||
+        decorator.name === "Strategy" ||
+        decorator.name === "Processor"
+      ) {
+        const optionName = firstStringArg(decorator.args)
+        if (optionName) metadata.decoratorName = optionName
       }
     }
+
+    if (classDecorators.length > 0) metadata.decorators = classDecorators.map((decorator) => decorator.name)
+    if (guards.length > 0) metadata.guards = [...new Set(guards)]
+    if (roles.length > 0) metadata.roles = [...new Set(roles)]
+    if (scopes.length > 0) metadata.scopes = [...new Set(scopes)]
 
     for (const decorator of decorators) {
       if (decorator.start <= braceIndex || decorator.end >= bodyEnd) continue
       if (ROUTE_DECORATORS[decorator.name]) {
         const handler = parseMethodNameAfter(content, decorator.end)
         if (!handler) continue
-        const routePath = firstStringArg(decorator.args) ?? ""
+        const routePath = firstStringArg(decorator.args) ?? stringOption(decorator.args, "path") ?? ""
+        const routeExtras = memberDecoratorMetadata(decoratorBlockFor(content, decorators, decorator))
         routes.push({
           method: ROUTE_DECORATORS[decorator.name]!,
           path: normalizeRoutePath(prefix, routePath),
           handler,
+          metadata: {
+            ...routeExtras,
+            line: lineNumberAt(content, decorator.start),
+          },
         })
       } else if (decorator.name === "OnEvent" || decorator.name === "EventHandler") {
         const eventName = firstStringArg(decorator.args) ?? firstIdentifierArg(decorator.args)
@@ -856,17 +1593,26 @@ function scanSourceFile(absolute: string, relative: string): ScannedFile | null 
         decorator.name === "Task"
       ) {
         const jobs = Array.isArray(metadata.jobs) ? (metadata.jobs as unknown[]) : []
+        const schedules = Array.isArray(metadata.schedules) ? (metadata.schedules as unknown[]) : []
+        const queue =
+          stringOption(decorator.args, "queue") ?? (typeof metadata.queue === "string" ? metadata.queue : undefined)
+        const jobName = stringOption(decorator.args, "name")
+        const timezone = stringOption(decorator.args, "timezone")
+        const expression = decorator.name === "Task" ? undefined : scalarArg(decorator.args)
         const label =
           decorator.name === "Task"
-            ? (firstStringArg(decorator.args) ?? "task")
-            : decorator.name === "Cron"
-              ? `cron ${firstStringArg(decorator.args) ?? ""}`.trim()
-              : decorator.name === "Timeout"
-                ? `timeout ${firstStringArg(decorator.args) ?? ""}`.trim()
-                : `${decorator.name.toLowerCase()} ${firstStringArg(decorator.args) ?? ""}`.trim()
+            ? (firstStringArg(decorator.args) ?? jobName ?? "task")
+            : `${decorator.name.toLowerCase()} ${expression ?? ""}${jobName ? ` (${jobName})` : ""}`.trim()
         jobs.push(label)
+        schedules.push({
+          kind: decorator.name.toLowerCase(),
+          ...(expression ? {expression} : {}),
+          ...(jobName ? {name: jobName} : {}),
+          ...(queue ? {queue} : {}),
+          ...(timezone ? {timezone} : {}),
+        })
         metadata.jobs = jobs
-        const queue = stringOption(decorator.args, "queue")
+        metadata.schedules = schedules
         if (queue) metadata.queue = queue
       } else if (
         decorator.name === "McpTool" ||
@@ -885,7 +1631,7 @@ function scanSourceFile(absolute: string, relative: string): ScannedFile | null 
       } else if (decorator.name === "AgentTool") {
         const tools = Array.isArray(metadata.tools) ? (metadata.tools as unknown[]) : []
         const toolName = parseMethodNameAfter(content, decorator.end)
-        if (toolName) tools.push(toolName)
+        if (toolName && !tools.includes(toolName)) tools.push(toolName)
         metadata.tools = tools
       } else if (decorator.name === "OnSocketEvent" || decorator.name === "OnSocketMessage") {
         const socketEvents = Array.isArray(metadata.socketEvents) ? (metadata.socketEvents as unknown[]) : []
@@ -896,7 +1642,25 @@ function scanSourceFile(absolute: string, relative: string): ScannedFile | null 
     }
 
     const dependencies = parseConstructorDependencies(body, true)
-    if (routes.length > 0) metadata.routes = routes
+    const methodDetails = parseClassMethods(body, braceIndex + 1, content, decorators)
+    const methods = methodDetails.map((method) => method.name)
+    if (dependencies.length > 0) {
+      metadata.dependencies = dependencies
+      metadata.dependencyCount = dependencies.length
+    }
+    if (methods.length > 0) {
+      metadata.methods = methods
+      metadata.methodCount = methods.length
+      metadata.methodDetails = methodDetails
+    }
+    if (routes.length > 0) {
+      metadata.routes = routes.map((route) => ({
+        method: route.method,
+        path: route.path,
+        handler: route.handler,
+        ...(route.metadata ?? {}),
+      }))
+    }
     if (events.length > 0) metadata.events = events
     if (messages.length > 0) metadata.messages = messages
 
@@ -911,7 +1675,8 @@ function scanSourceFile(absolute: string, relative: string): ScannedFile | null 
       events,
       messages,
       metadata,
-      requires,
+      requires: [...new Set(requires)],
+      guards: [...new Set(guards)],
       hookTarget,
     })
   }
@@ -927,8 +1692,9 @@ function scanSourceFile(absolute: string, relative: string): ScannedFile | null 
       routes: [],
       events: [],
       messages: [],
-      metadata: {},
+      metadata: {fileKind: kindHint},
       requires: [],
+      guards: [],
     })
   }
 
@@ -959,6 +1725,7 @@ function scanSourceFile(absolute: string, relative: string): ScannedFile | null 
     absolute,
     isBridge,
     imports,
+    externalImports,
     classes: fileClasses,
     importedFiles: resolved,
     bridgeSymbols,
@@ -1179,6 +1946,7 @@ class GraphBuilder {
     if (scanTruncated)
       this.warnings.push(`Source scan stopped after ${this.options.config.architecture.maxFiles} files.`)
     const filePrimaryClass = new Map<string, string>()
+    const fileClassIds = new Map<string, string[]>()
     const classesByName = new Map<string, string>()
     for (const file of scanned) {
       if (file.classes.length === 0) continue
@@ -1197,6 +1965,9 @@ class GraphBuilder {
         })
         if (!id) continue
         this.countArtifact()
+        const idsInFile = fileClassIds.get(file.absolute) ?? []
+        idsInFile.push(id)
+        fileClassIds.set(file.absolute, idsInFile)
         if (classIndex === 0) filePrimaryClass.set(file.absolute, id)
         classesByName.set(normalizeName(entry.name), id)
         if (typeof entry.metadata.decoratorName === "string")
@@ -1215,11 +1986,18 @@ class GraphBuilder {
           const target = this.ensure("event", eventName, {origin: "scan"})
           this.addEdge(id, target, "listens", "listens")
         }
+        for (const guardName of entry.guards) {
+          const guardNode = this.ensure("guard", guardName, {origin: "scan"})
+          this.addEdge(id, guardNode, "uses", "guard")
+        }
         for (const route of entry.routes) {
+          const routeMetadata = route.metadata ?? {}
           const routeNode = this.ensure("route", `${route.method} ${route.path}`, {
             label: `${route.method} ${route.path}`,
             origin: "scan",
+            file: entry.relative,
             metadata: {
+              ...routeMetadata,
               method: route.method,
               path: route.path,
               controller: entry.name,
@@ -1228,6 +2006,12 @@ class GraphBuilder {
             },
           })
           this.addEdge(routeNode, id, "route", route.handler)
+          const routeGuards = Array.isArray(routeMetadata.guards) ? routeMetadata.guards : []
+          for (const guardName of routeGuards) {
+            if (typeof guardName !== "string") continue
+            const guardNode = this.ensure("guard", guardName, {origin: "scan"})
+            this.addEdge(routeNode, guardNode, "uses", "guard")
+          }
         }
         const queueName = typeof entry.metadata.queue === "string" ? entry.metadata.queue : undefined
         if (queueName) {
@@ -1243,6 +2027,42 @@ class GraphBuilder {
             this.lookup(guessKind(entry.hookTarget), entry.hookTarget) ??
             this.ensure(guessKind(entry.hookTarget), entry.hookTarget, {origin: "scan"})
           this.addEdge(id, target, "hooks", "hooks")
+        }
+      }
+    }
+
+    // External package dependencies referenced by scanned artifacts.
+    for (const file of scanned) {
+      if (file.externalImports.size === 0) continue
+      const sourceIds = fileClassIds.get(file.absolute) ?? []
+      if (sourceIds.length === 0) continue
+      for (const [packageName, imported] of file.externalImports) {
+        const externalId = this.ensure("external", packageName, {
+          label: packageName,
+          origin: "scan",
+          metadata: {package: packageName},
+        })
+        if (!externalId) continue
+        const externalNode = this.nodes.get(externalId)
+        if (externalNode) {
+          const existing = externalNode.metadata ?? {}
+          const specifiers = new Set<string>([
+            ...(Array.isArray(existing.specifiers) ? existing.specifiers.map(String) : []),
+            ...imported.specifiers,
+          ])
+          const imports = new Set<string>([
+            ...(Array.isArray(existing.imports) ? existing.imports.map(String) : []),
+            ...imported.symbols,
+          ])
+          externalNode.metadata = {
+            ...existing,
+            package: packageName,
+            specifiers: [...specifiers].sort(),
+            imports: [...imports].sort().slice(0, 60),
+          }
+        }
+        for (const sourceId of sourceIds) {
+          this.addEdge(sourceId, externalId, "uses", "imports")
         }
       }
     }
@@ -1365,9 +2185,24 @@ class GraphBuilder {
           typeof route.id === "string" ? route.id : typeof route.routeId === "string" ? route.routeId : undefined
         const fallbackLabel = routeId ?? ([controllerName, handlerName].filter(Boolean).join(".") || "route")
         const label = method && routePath ? `${method} ${routePath}` : fallbackLabel
+        const routeOrigin = route.origin === "bridge" || route.origin === "package" ? route.origin : origin
+        const routeGuards = manifestNames(route.guards)
+        const routeMiddleware = manifestNames(route.middleware)
+        const routeValidation = manifestNames(route.validation)
+        const routeEvents = manifestNames(route.events)
+        const routeJobs = manifestNames(route.jobs)
+        const routeRoles = manifestNames(route.roles)
+        const routeScopes = manifestNames(route.scopes)
+        const routeTags = manifestNames(route.tags)
+        const inputSchema = schemaOutline(
+          route.inputSchema ?? route.input ?? route.requestSchema ?? route.request?.schema,
+        )
+        const outputSchema = schemaOutline(
+          route.outputSchema ?? route.output ?? route.responseSchema ?? route.response?.schema,
+        )
         const routeNode = this.ensure("route", label, {
           label,
-          origin: route.origin === "bridge" || route.origin === "package" ? route.origin : origin,
+          origin: routeOrigin,
           file: typeof route.file === "string" && route.file ? route.file : undefined,
           metadata: {
             method,
@@ -1378,13 +2213,35 @@ class GraphBuilder {
             input: typeof route.input === "string" ? route.input : undefined,
             output: typeof route.output === "string" ? route.output : undefined,
             module: typeof route.module === "string" ? route.module : undefined,
+            description: typeof route.description === "string" ? route.description : undefined,
+            middleware: routeMiddleware.length > 0 ? routeMiddleware : undefined,
+            guards: routeGuards.length > 0 ? routeGuards : undefined,
+            validation: routeValidation.length > 0 ? routeValidation : undefined,
+            cache: route.cache ? (manifestEntryName(route.cache) ?? true) : undefined,
+            events: routeEvents.length > 0 ? routeEvents : undefined,
+            jobs: routeJobs.length > 0 ? routeJobs : undefined,
+            roles: routeRoles.length > 0 ? routeRoles : undefined,
+            scopes: routeScopes.length > 0 ? routeScopes : undefined,
+            tags: routeTags.length > 0 ? routeTags : undefined,
+            public: typeof route.public === "boolean" ? route.public : undefined,
+            version: typeof route.version === "string" || typeof route.version === "number" ? route.version : undefined,
+            deprecated: typeof route.deprecated === "boolean" ? route.deprecated : undefined,
+            inputSchema,
+            outputSchema,
           },
         })
+        for (const guardName of routeGuards) {
+          const guardNode = this.ensure("guard", guardName, {origin: routeOrigin})
+          this.addEdge(routeNode, guardNode, "uses", "guard")
+        }
         if (controllerName) {
           const controllerNode = this.ensure("controller", controllerName, {
-            origin: route.origin === "bridge" || route.origin === "package" ? route.origin : origin,
+            origin: routeOrigin,
             file: typeof route.file === "string" && route.file ? route.file : undefined,
             package: typeof route.package === "string" && route.package ? route.package : undefined,
+            metadata: {
+              module: typeof route.module === "string" ? route.module : undefined,
+            },
           })
           this.addEdge(routeNode, controllerNode, "route", handlerName)
         }
@@ -1417,17 +2274,23 @@ class GraphBuilder {
         const name = typeof resource.name === "string" ? resource.name : String(resource.id ?? "resource")
         const label = typeof resource.label === "string" && resource.label ? resource.label : `${moduleName}.${name}`
         const moduleId = this.ensure("module", moduleName, {origin})
+        const resourceSchema = schemaOutline(resource.schema)
         const resourceId = this.ensure("resource", String(resource.id ?? `${moduleName}.${name}`), {
           label,
           origin,
           metadata: {
+            id: resource.id,
             module: moduleName,
+            name: resource.name,
+            readOnly: typeof resource.readOnly === "boolean" ? resource.readOnly : undefined,
+            description: typeof resource.description === "string" ? resource.description : undefined,
             actions: Array.isArray(resource.actions)
               ? resource.actions
                   .map((action: any) => (typeof action === "string" ? action : action?.name))
                   .filter(Boolean)
               : undefined,
             permissions: Array.isArray(resource.permissions) ? resource.permissions : undefined,
+            schema: resourceSchema,
           },
         })
         this.addEdge(moduleId, resourceId, "exposes", "resource")
@@ -1472,7 +2335,12 @@ class GraphBuilder {
         this.ensure("event", name, {
           origin,
           file: typeof contract.file === "string" ? contract.file : undefined,
-          metadata: {version: contract.version, description: contract.description},
+          metadata: {
+            version: contract.version,
+            description: contract.description,
+            file: typeof contract.file === "string" ? contract.file : undefined,
+            payload: schemaOutline(contract.schema ?? contract.payload ?? contract.payloadSchema),
+          },
         })
       }
       for (const subscriber of Array.isArray(events.subscribers) ? events.subscribers : []) {
@@ -1482,6 +2350,7 @@ class GraphBuilder {
           origin,
           file: typeof subscriber.file === "string" ? subscriber.file : undefined,
           metadata: {
+            description: subscriber.description,
             events: subscriber.events,
             transport: subscriber.transport,
             queue: subscriber.queue,
@@ -1513,20 +2382,35 @@ class GraphBuilder {
       }
     } else if (manifest.queues && typeof manifest.queues === "object") {
       const queues = manifest.queues as Record<string, any>
-      const queueNames: string[] = Array.isArray(queues.queues)
-        ? queues.queues.map((entry: any) => (typeof entry === "string" ? entry : entry?.name)).filter(Boolean)
+      const queueEntries: Array<{name: string; metadata?: Record<string, unknown>}> = Array.isArray(queues.queues)
+        ? queues.queues
+            .map((entry: any): {name: string; metadata?: Record<string, unknown>} | null => {
+              const name = typeof entry === "string" ? entry : manifestEntryName(entry)
+              return name ? {name, metadata: entry && typeof entry === "object" ? {...entry} : undefined} : null
+            })
+            .filter((entry): entry is {name: string; metadata?: Record<string, unknown>} => entry !== null)
         : queues.queues && typeof queues.queues === "object"
-          ? Object.keys(queues.queues)
+          ? Object.entries(queues.queues).map(([name, value]) => ({
+              name,
+              metadata: value && typeof value === "object" ? {...(value as Record<string, unknown>)} : undefined,
+            }))
           : []
-      for (const queueName of queueNames) {
-        this.ensure("queue", queueName, {origin})
+      for (const entry of queueEntries) {
+        this.ensure("queue", entry.name, {origin, metadata: entry.metadata})
       }
       for (const processor of Array.isArray(queues.processors) ? queues.processors : []) {
         if (!processor || typeof processor !== "object") continue
         const name = typeof processor.name === "string" ? processor.name : "processor"
         const processorId = this.ensure("processor", name, {
           origin,
-          metadata: {queue: processor.queue, jobs: processor.jobs, events: processor.events},
+          file: typeof processor.file === "string" ? processor.file : undefined,
+          metadata: {
+            description: processor.description,
+            queue: processor.queue,
+            jobs: processor.jobs,
+            events: processor.events,
+            concurrency: processor.concurrency,
+          },
         })
         if (typeof processor.queue === "string" && processor.queue) {
           const queueId = this.ensure("queue", processor.queue, {origin})
@@ -1550,12 +2434,27 @@ class GraphBuilder {
         if (!name) continue
         const messageId = this.ensure(kind, name, {
           origin,
-          metadata: {version: entry.version, roles: entry.roles, scopes: entry.scopes},
+          metadata: {
+            version: entry.version,
+            description: entry.description,
+            roles: entry.roles,
+            scopes: entry.scopes,
+            handler: entry.handler,
+            input: schemaOutline(entry.inputSchema ?? entry.input ?? entry.payload),
+            output: schemaOutline(entry.outputSchema ?? entry.output ?? entry.result),
+          },
         })
         if (typeof entry.handler === "string" && entry.handler) {
           const handlerId = this.ensure("handler", entry.handler, {
             origin,
-            metadata: {kind, message: name, method: entry.method, version: entry.version},
+            file: typeof entry.file === "string" ? entry.file : undefined,
+            metadata: {
+              kind,
+              message: name,
+              method: entry.method,
+              version: entry.version,
+              description: entry.description,
+            },
           })
           this.addEdge(handlerId, messageId, "handles", entry.method ?? kind)
         }
@@ -1616,6 +2515,9 @@ class GraphBuilder {
             version: moduleEntry.version,
             description: moduleEntry.description,
             provides: moduleEntry.provides,
+            requires: manifestNames(moduleEntry.requires),
+            optionalRequires: manifestNames(moduleEntry.optionalRequires),
+            providers: manifestNames(moduleEntry.providers),
           },
         })
         for (const required of [
@@ -1656,6 +2558,7 @@ class GraphBuilder {
             description: kit.description,
             resources: kit.resources,
             compliance: kit.compliance,
+            requires: manifestNames(kit.requires),
           },
         })
         for (const required of Array.isArray(kit.requires) ? kit.requires : []) {
@@ -1692,6 +2595,29 @@ class GraphBuilder {
       }
     }
 
+    // Sockets exposed by live plugins.
+    if (Array.isArray(manifest.sockets)) {
+      for (const socket of manifest.sockets) {
+        if (!socket || typeof socket !== "object") continue
+        const name =
+          typeof socket.name === "string"
+            ? socket.name
+            : typeof socket.namespace === "string"
+              ? socket.namespace
+              : "socket"
+        this.ensure("socket", name, {
+          origin,
+          metadata: {
+            namespace: socket.namespace,
+            path: socket.path,
+            transport: socket.transport,
+            description: socket.description,
+            events: manifestNames(socket.events),
+          },
+        })
+      }
+    }
+
     // GraphQL operations become entry nodes linked to their resolver class.
     if (manifest.graphql && typeof manifest.graphql === "object" && manifest.graphql.enabled) {
       for (const operation of Array.isArray(manifest.graphql.operations) ? manifest.graphql.operations : []) {
@@ -1708,6 +2634,7 @@ class GraphBuilder {
             resolver: operation.resolver,
             propertyKey: operation.propertyKey,
             args: operation.args,
+            description: operation.description,
             roles: operation.roles,
             scopes: operation.scopes,
           },

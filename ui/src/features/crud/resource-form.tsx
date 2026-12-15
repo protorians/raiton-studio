@@ -1,4 +1,16 @@
 import {useState} from "react"
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Checkbox,
+  Field,
+  FieldGroup,
+  Input,
+  Label,
+  NativeSelect,
+  Textarea,
+} from "../../components/ui/index.ts"
 import {coerceFieldValue, emptyValueForField, type GeneratedField, schemaToFields} from "../../lib/schema-to-fields.ts"
 
 export interface ResourceFormProps {
@@ -42,35 +54,29 @@ export function ResourceForm({schema, initial, submitLabel, cancelLabel, onSubmi
 
   return (
     <form className="space-y-4" onSubmit={handleSubmit}>
-      {fields.map((field) => (
-        <FieldInput
-          key={field.name}
-          field={field}
-          value={values[field.name]}
-          onChange={(value) => setValues((current) => ({...current, [field.name]: value}))}
-        />
-      ))}
+      <FieldGroup className="grid gap-4 md:grid-cols-2">
+        {fields.map((field) => (
+          <FieldInput
+            key={field.name}
+            field={field}
+            value={values[field.name]}
+            onChange={(value) => setValues((current) => ({...current, [field.name]: value}))}
+          />
+        ))}
+      </FieldGroup>
       {error ? (
-        <p role="alert" className="text-sm text-rose-600">
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
-      <div className="flex gap-3">
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900"
-        >
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Button type="submit" disabled={busy}>
           {submitLabel}
-        </button>
+        </Button>
         {onCancel ? (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-md border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
-          >
+          <Button type="button" variant="outline" onClick={onCancel}>
             {cancelLabel}
-          </button>
+          </Button>
         ) : null}
       </div>
     </form>
@@ -86,26 +92,31 @@ function FieldInput({
   value: unknown
   onChange: (value: unknown) => void
 }) {
+  const id = `resource-field-${field.name}`
   const label = `${field.label}${field.required ? " *" : ""}`
   if (field.type === "boolean") {
     return (
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={Boolean(value)}
-          disabled={field.readOnly}
-          onChange={(event) => onChange(event.target.checked)}
-        />
-        {label}
-      </label>
+      <Field className="pt-1">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={id}
+            checked={Boolean(value)}
+            disabled={field.readOnly}
+            onCheckedChange={(checked) => onChange(checked === true)}
+          />
+          <Label htmlFor={id} className="cursor-pointer normal-case tracking-normal text-xs text-foreground">
+            {label}
+          </Label>
+        </div>
+      </Field>
     )
   }
   if (field.type === "enum" && field.options) {
     return (
-      <label className="block space-y-1 text-sm">
-        <span className="font-medium">{label}</span>
-        <select
-          className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+      <Field>
+        <Label htmlFor={id}>{label}</Label>
+        <NativeSelect
+          id={id}
           value={String(value ?? "")}
           disabled={field.readOnly}
           onChange={(event) => onChange(event.target.value)}
@@ -115,22 +126,22 @@ function FieldInput({
               {option.label}
             </option>
           ))}
-        </select>
-      </label>
+        </NativeSelect>
+      </Field>
     )
   }
   if (field.type === "array" || field.type === "object") {
     return (
-      <label className="block space-y-1 text-sm">
-        <span className="font-medium">{label}</span>
-        <textarea
+      <Field className="md:col-span-2">
+        <Label htmlFor={id}>{label}</Label>
+        <Textarea
+          id={id}
           rows={3}
-          className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
           value={typeof value === "string" ? value : JSON.stringify(value ?? (field.type === "array" ? [] : {}))}
           disabled={field.readOnly}
           onChange={(event) => onChange(event.target.value)}
         />
-      </label>
+      </Field>
     )
   }
   const inputType =
@@ -142,16 +153,16 @@ function FieldInput({
           ? "date"
           : "text"
   return (
-    <label className="block space-y-1 text-sm">
-      <span className="font-medium">{label}</span>
-      <input
+    <Field>
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
         type={inputType}
-        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
         value={String(value ?? "")}
         disabled={field.readOnly}
         required={field.required}
         onChange={(event) => onChange(event.target.value)}
       />
-    </label>
+    </Field>
   )
 }

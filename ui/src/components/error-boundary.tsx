@@ -1,4 +1,5 @@
 import {Component, type ReactNode} from "react"
+import {Alert, AlertDescription} from "./ui/alert.tsx"
 
 interface Props {
   children: ReactNode
@@ -19,9 +20,9 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.failed) {
       return (
-        <section role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900">
-          {this.props.message}
-        </section>
+        <Alert variant="destructive">
+          <AlertDescription>{this.props.message}</AlertDescription>
+        </Alert>
       )
     }
     return this.props.children

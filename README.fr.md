@@ -6,7 +6,7 @@
 
 **Famille** : Application Services & DX  
 **Framework cible** : Raiton `6.22.0-beta.48`  
-**Statut** : `0.3.0` — les douze capacités sont implémentées (services serveur, surfaces REST/GraphQL/MCP/CLI, SPA React, documentation bilingue).
+**Statut** : `0.4.0` — les douze capacités sont implémentées (services serveur, surfaces REST/GraphQL/MCP/CLI, SPA React, documentation bilingue).
 
 ## Vue d'ensemble
 
@@ -17,7 +17,7 @@
 | Capacité | Description | Dépend de | Statut |
 |---|---|---|---|
 | `crud` | Écrans liste, détail, création, modification et suppression générés depuis les schémas de contrat. | — | Implémenté |
-| `data-explorer` | Filtres, pagination/tri serveur et export contrôlé. | `crud` | Implémenté |
+| `data-explorer` | Filtres, pagination/tri serveur, vues sauvegardées et export contrôlé. | `crud` | Implémenté |
 | `inspectors` | Queues, jobs, événements, outbox, DLQ et rejeu audité. | `crud` | Implémenté |
 | `playground` | Exécution bornée commande/requête/route/MCP avec budgets et historique. | `crud` | Implémenté |
 | `agent-console` | Liste des runs, détail, rejeu et approbations. | `playground` | Implémenté |
@@ -35,11 +35,11 @@
 
 ## Surfaces
 
-- **REST** : `{basePath}/api/...` — session, manifeste, CRUD ressources, playground, inspecteurs, agents, pipelines, architecture, debug, observabilité, base de données, seeds, hub, pont MCP, GraphQL optionnel.
+- **REST** : `{basePath}/api/...` — session, diagnostics, manifeste, CRUD ressources, vues sauvegardées, playground, inspecteurs, agents, pipelines, architecture, debug, observabilité, base de données, seeds, hub, pont MCP, GraphQL optionnel.
 - **GraphQL** : resolvers optionnels déléguant aux mêmes handlers CQRS et gardes.
 - **MCP** : `studio.resources`, `studio.query`, `studio.inspect`, `studio.playground`, `studio.pipeline`, `studio.architecture`, `studio.observe`, `studio.database`, `studio.replay` avec scopes, audit et limitation de débit.
 - **CLI** : `raiton studio init | doctor | capabilities | serve | seed | hub | map`, sortie lisible et JSON, codes de sortie stables.
-- **UI** : SPA React + Vite livrée dans `dist/ui`, servie sous `studio.basePath`, cinq langues (`en`, `zh-CN`, `hi`, `es`, `fr`), bearer token conservé uniquement en mémoire.
+- **UI** : SPA React + Vite avec les composants d’administration overtrue/ui (ui.overtrue.xyz) sur primitives Radix UI, composants de données Arc (uiarc.dev) et disposition à barre latérale, livrée dans `dist/ui`, servie sous `studio.basePath` avec des liens profonds relatifs à la route de base, cinq langues (`en`, `zh-CN`, `hi`, `es`, `fr`), bearer token conservé uniquement en mémoire. Les composants overtrue/ui `PageHeader`, `SectionCard`, `MetricGroup`, `StatCard`, `StatusBadge`, `EmptyState`, `FilterTabs`, `SearchField`, `JsonViewer`, `LogStream`, `RunSteps`, `Sparkline`, `ResourceProgress` et `ServiceMap` portent les en-têtes, panneaux, métriques, statuts, états vides, filtres, inspection des charges utiles, journaux, traces d’agents et jauges de stockage ; l’anatomie de carte `ServiceMap` (tuile d’icône, pastille de statut pulsante, ligne de métadonnées avec séparateurs, anneaux de sélection et dégradé/indisponible) illustre les cartes de nœuds des graphes Architecture et Pipelines ; Arc `CodeBlock` affiche les plans SQL ; Arc `FilterToolbar` porte les pastilles de filtres actifs dans les vues ; Arc `TreeView` affiche l’arborescence des fichiers et dossiers analysés dans Architecture. Les filtres/tri/pagination/vues sauvegardées de l’explorateur de données persistent dans l’URL et les tables de ressources virtualisent les grands ensembles de résultats ; pipelines et architecture affichent une carte nodale en couches avec bascule carte/liste/fichiers, flux animés de la source vers la cible, zoom, modes pleine page et plein écran du graphe, barre de filtres et panneau de détails, aux côtés de la timeline, de l’écosystème et du diff de manifeste ; observabilité, debug, base de données, hub, traces d’agents et diagnostics (contrôles, migrations, compatibilité et remédiation) disposent de panneaux dédiés.
 
 ## Démarrage rapide
 

@@ -1,6 +1,6 @@
 {
   "name": "@raiton/studio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Contract-driven back office and developer console for the Raiton framework: generated CRUD, data explorer, queue and event inspectors, playground and agent console.",
   "repository": {
     "type": "git",
@@ -54,7 +54,8 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "prepack": "bun run build:ui",
-    "check:size": "bun run scripts/check-size.ts"
+    "check:size": "bun run scripts/check-size.ts",
+    "postinstall": "bun run build:ui"
   },
   "dependencies": {
     "commander": "^14.0.2",
@@ -62,6 +63,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
+    "@tabler/icons-react": "^3.59.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/react": "^16.3.3",
     "@types/bun": "^1.4.2",
@@ -69,10 +71,16 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "happy-dom": "^21.0.4",
+    "lucide-react": "^1.91.0",
+    "motion": "^15.0.2",
+    "radix-ui": "^1.8.4",
     "raiton": "^6.22.0-beta.48",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

@@ -6,7 +6,7 @@
  */
 
 export const STUDIO_NAME = "@raiton/studio"
-export const STUDIO_VERSION = "0.3.0"
+export const STUDIO_VERSION = "0.4.0"
 export const CONTRACT_VERSION = "1.0.0"
 export const CONFIG_VERSION = 1
 export const CONFIG_FILE = "raiton-studio.config.json"
@@ -461,6 +461,8 @@ export interface RoutePipeline {
   controller: string
   handler: string
   source?: string
+  inputSchema?: unknown
+  outputSchema?: unknown
   middleware: PipelineStep[]
   guards: PipelineStep[]
   validation: PipelineStep[]
@@ -511,10 +513,39 @@ export interface SchemaChange {
 
 export interface ContractDiff {
   routeId: string
+  direction?: "input" | "output"
   beforeHash: string
   afterHash: string
   breaking: boolean
   changes: SchemaChange[]
+}
+
+export interface ManifestDiff {
+  baselineAt: string
+  currentAt: string
+  breaking: boolean
+  contracts: ContractDiff[]
+  routes: {
+    added: string[]
+    removed: string[]
+    changed: string[]
+  }
+  plugins: {
+    added: string[]
+    removed: string[]
+  }
+  resources: {
+    added: string[]
+    removed: string[]
+  }
+  hooks: {
+    added: string[]
+    removed: string[]
+  }
+  queues: {
+    added: string[]
+    removed: string[]
+  }
 }
 
 export interface RouteMetric {

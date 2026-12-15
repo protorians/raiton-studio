@@ -28,6 +28,7 @@ import {ObservabilityService} from "./observability.ts"
 import {PipelinesService} from "./pipelines.ts"
 import {PlaygroundService} from "./playground.ts"
 import {type ResourceRegistration, ResourceRegistry} from "./resources.ts"
+import {SavedViewsService} from "./saved-views.ts"
 import {type SeedPackDefinition, SeedsService} from "./seeds.ts"
 import {SessionService} from "./session.ts"
 import {VaultHookRegistry} from "./vault-hooks.ts"
@@ -80,6 +81,7 @@ export class StudioServices {
   readonly assets: AssetsService
   readonly resources: ResourceRegistry
   readonly crud: CrudService
+  readonly savedViews: SavedViewsService
   readonly inspectors: InspectorsService
   readonly playground: PlaygroundService
   readonly seeds: SeedsService
@@ -125,6 +127,7 @@ export class StudioServices {
     })
     this.assets = new AssetsService(this.assetsDirectory, config.basePath)
     this.crud = new CrudService(this.bus, this.resources, this.resourceRecords, this.audit, this.now, this.vault)
+    this.savedViews = new SavedViewsService(this.store.savedViews, this.audit, this.now)
     for (const registration of options.resources ?? []) {
       this.registerResource(registration)
     }
@@ -144,6 +147,7 @@ export class StudioServices {
       this.pipelinesSource,
       () => this.manifest.build() as unknown as Record<string, any>,
       this.now,
+      this.audit,
     )
     const architectureManifest = options.architectureManifest
     const liveManifest: (() => Record<string, any> | null | Promise<Record<string, any> | null>) | undefined =

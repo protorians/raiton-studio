@@ -35,9 +35,9 @@ bun run test:ui
 ## Stack
 
 - **Serveur** : TypeScript strict, Bun, primitives plugin et CLI de Raiton. Publié en source, sans étape de build.
-- **UI** : React 19, Vite, Tailwind CSS v4. Buildée dans `dist/ui` ; c'est la seule exception de packaging.
-- **Tests serveur** : `bun test`.
-- **Tests UI** : Vitest, Testing Library, happy-dom.
+- **UI** : React 19, Vite, Tailwind CSS v4, composants d’administration overtrue/ui (ui.overtrue.xyz) sur primitives shadcn/ui et Radix UI, composants de données Arc (uiarc.dev) (`motion`), icônes Lucide et Tabler. Le registre `@overtrue` est configuré dans `ui/components.json` ; les composants sont embarqués sous `src/components/overtrue/`. Buildée dans `dist/ui` ; c'est la seule exception de packaging.
+- **Tests serveur** : `bun test` ; `tests/e2e/*.spec.ts` déroulent des parcours HTTP complets via le handler fetch avec les adaptateurs mémoire déterministes.
+- **Tests UI** : Vitest, Testing Library, happy-dom (dont un test de virtualisation de 10 000 lignes et des tests par vue pour CRUD, inspecteurs, debug, observabilité, pipelines, base de données, hub et diagnostics).
 - **Lint / format** : Biome.
 
 Les bibliothèques UI lourdes (TanStack Router/Query/Table/Form/Virtual, React Flow, uPlot, CodeMirror) sont ajoutées avec la fonctionnalité qui les nécessite, pas avant. Cela garde le bundle initial et la surface de dépendances honnêtes.
@@ -56,7 +56,7 @@ source/
   artifacts.ts        Artefacts exposés au bridge Raiton
   ports/              Ports store, debug, inspecteurs/agents, métriques/stockage, DB
   adapters/           Adaptateurs mémoire et adaptateurs optionnels de métadonnées ORM
-  services/           Auth, audit, CRUD, inspecteurs, playground, seeds, pipelines, architecture,
+  services/           Auth, audit, CRUD, vues sauvegardées, inspecteurs, playground, seeds, pipelines, architecture,
                       debug, observabilité, base de données, hub, hooks, diagnostics, OpenAPI
   cqrs/               Bus CQRS partagé
   controllers/        Définitions de routes REST et contrôleurs par famille
@@ -65,7 +65,11 @@ source/
   cli/ + commands/    Service CLI, sortie JSON, commandes `raiton studio ...`
   bin/                Binaire autonome `raiton-studio`
 ui/
-  src/app.tsx         Shell avec navigation pilotée par capacités et auth bearer en mémoire
+  components.json     Configuration shadcn/ui + registre `@overtrue` (alias `@/*`, installation par URL)
+  src/app.tsx         Shell avec navigation latérale et auth bearer en mémoire
+  src/components/overtrue/ Composants de registre overtrue/ui embarqués (page header, section card, status badge, JSON viewer, log stream, service map, …)
+  src/components/ui/  Primitives shadcn/ui partagées requises par overtrue/ui et le shell (button, card, dialog, sidebar, table, …)
+  src/components/arc/ Composants Arc embarqués (code block, filter toolbar, tree view) et jetons de thème
   src/api/            Client fetch (jeton uniquement en mémoire)
   src/features/       CRUD, inspecteurs, playground, agents, seeds, pipelines, architecture,
                       debug, observabilité, base de données, hub, vue d'ensemble

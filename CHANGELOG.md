@@ -2,6 +2,26 @@
 
 All notable changes to `@raiton/studio` are documented here.
 
+## 0.4.0 — 2026-12-15
+
+### Added
+
+- Saved data-explorer views: tenant-scoped, owner/shared visibility, validation, audit and lifecycle events, exposed through `/api/saved-views` (`GET`, `POST`, `GET/:id`, `PATCH/:id`, `DELETE/:id`).
+- Manifest/contract diff for pipelines: `GET /api/pipelines/diff`, `POST /api/pipelines/snapshot` and MCP `studio.pipeline` `view: "diff"` compare route schemas, plugins, resources, hooks and queues against the last baseline.
+- `GET /api/debug/logs` returns redacted log lines alongside the existing SSE stream.
+- Diagnostics API and UI: `GET /api/diagnostics` exposes the same report as `raiton studio doctor` (checks, adapter version, capabilities, pending migrations, contract compatibility and remediation); the sidebar gains a Diagnostics view with status, compatibility and migration panels. `StudioKernel.diagnostics()` shares the implementation with the CLI.
+- Resource tables virtualize large datasets: only a bounded window of rows is rendered (over 200 rows) with keyboard-safe select/delete actions and scroll-driven window updates, covered by a 10,000-row UI test.
+- UI data explorer gains URL-persisted filters/sort/pagination, saved views, controlled export and delete confirmation; pipelines gains an interactive graph, route timeline, ecosystem summary and manifest diff; observability gains metric cards, sparklines, range selector, route filtering and storage panels; debug gains filters, explain details, safe replay confirmation and logs; database gains schema tree, relations/ERD, pagination/filtering, explain/export and query results; hub and agents views expose health, versions, capabilities and execution traces.
+- Graph canvases in Architecture and Pipelines can open as a full-page overlay or in native browser fullscreen, with toolbar toggles, `Escape` exit, body scroll lock and synchronized `fullscreenchange` state.
+- Pipelines and architecture views now share a dark node-map canvas with a policy/project hub, grouped node cards, curved edges, map/list toggle, pill filters, zoom controls and a details drawer. Pipeline graph nodes expose route contracts, step durations/sources, controller ownership, trigger edges and manifest hooks/queues/events/modules/resources; architecture scanning detects entities, commands/queries, guards and middleware files, richer class/method/route metadata, security decorators, scheduled jobs and external package imports. Scanned artifact classes expose detailed members through `methodDetails` (visibility, static/async/abstract/override/accessor modifiers, decorators, parameters with type/optional/rest/default/parameter decorators, return type and line) rendered in the Architecture details drawer.
+- UI reworked with overtrue/ui admin components (ui.overtrue.xyz) on Radix UI primitives while keeping the dark orange palette: `PageHeader`, `SectionCard`, `MetricGroup`, `StatCard`, `StatusBadge`, `EmptyState`, `FilterTabs`, `SearchField`, `JsonViewer`, `LogStream`, `RunSteps`, `Sparkline` and `ResourceProgress` replace the previous shadcn-style wrappers across every view; flat surfaces without glow, a collapsible sidebar shell with grouped navigation, reorganized card-based page layouts, and preserved graph zones (architecture/pipelines node map, ERD, observability sparklines).
+- SPA deep links are relative to the configured `basePath` (`/studio/resources`, `/studio/debug`, `/studio/diagnostics`, …) and disabled-capability deep links fall back to the overview.
+
+### Changed
+
+- UI uses overtrue/ui `JsonViewer` for resource details, inspector payloads/events, debug expected/received payloads, agent tools/approvals/output, playground output and graph metadata, plus Arc (`uiarc.dev`) `CodeBlock` for SQL execution plans, `FilterToolbar` for active filter/search chips across resources, inspectors, debug, observability, pipelines, database and architecture and `TreeView` for the scanned files/folders tree in a new Architecture **Files** view. Arc tokens are mapped onto the Studio dark palette.
+- Architecture and Pipelines graph node cards adopt the vendored overtrue/ui `ServiceMap` card anatomy: icon tile, label and status dot in the card head, dot-separated metadata line, pulsing degraded/down indicators and primary or status rings on selection; the map list cards and project hub use the same surface. Graph edges carry animated flow dashes that travel from source to target in both map and isometric modes, including root-to-layer edges, with reduced-motion support.
+
 ## 0.3.0 — 2026-12-14
 
 ### Added

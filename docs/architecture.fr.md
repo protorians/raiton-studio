@@ -6,11 +6,12 @@ La capacité `architecture` cartographie l’architecture ou les fonctionnalité
 
 ## Ce qui est collecté
 
-- **Analyse statique des artefacts** sous `architecture.rootDir` : artefacts Raiton par suffixe de fichier (`*.controller.ts`, `*.service.ts`, `*.repository.ts`, `*.plugin.ts`, `*.subscriber.ts`, `*.command-handler.ts`, `*.scheduler.ts`, `*.mcp.ts`, `*.module.ts`, `*.agent.ts`, `*.kit.ts`, …) et classes décorées (`@Controllable`, `@Plugin`, `@Injectable`, `@EventSubscriber`, `@OnEvent`, `@CommandHandler`, `@QueryHandler`, `@Scheduler`, `@Cron`, `@Task`, `@McpServer`, `@Module`, `@Agent`, `@Kit`, `@HookFor`, décorateurs de route).
-- **Liaisons d’injection** déduites des types des paramètres du constructeur, des jetons `@Inject()`, des propriétés injectées et du graphe `injection` du manifeste Raiton.
+- **Analyse statique des artefacts** sous `architecture.rootDir` : artefacts Raiton par suffixe de fichier (`*.controller.ts`, `*.service.ts`, `*.repository.ts`, `*.plugin.ts`, `*.subscriber.ts`, `*.command-handler.ts`, `*.query-handler.ts`, `*.scheduler.ts`, `*.mcp.ts`, `*.module.ts`, `*.agent.ts`, `*.kit.ts`, `*.entity.ts`, `*.command.ts`, `*.query.ts`, `*.guard.ts`, `*.middleware.ts`, `*.resolver.ts`, `*.bridge.ts`, …) et classes décorées (`@Controllable`, `@Plugin`, `@Injectable`, `@EventSubscriber`, `@OnEvent`, `@CommandHandler`, `@QueryHandler`, `@Scheduler`, `@Cron`, `@Task`, `@McpServer`, `@Module`, `@Agent`, `@Kit`, `@HookFor`, `@Entity`, `@Resource`, `@UseGuards`, `@Roles`, `@Scopes`, `@HttpCode`, décorateurs de route).
+- **Métadonnées riches par nœud** : fichier et ligne source, héritage de classe (`extends`/`implements`), dépendances du constructeur et méthodes détaillées de la classe (`methodDetails` : visibilité, modificateurs `static`/`async`/`abstract`/`override`/accesseur, décorateurs, paramètres avec type/optionnel/rest/valeur par défaut/décorateurs de paramètre, type de retour et ligne source), gardes/rôles/scopes/intercepteurs/pipes/code HTTP/en-têtes de route, expressions et noms de planification, outils/prompts/ressources MCP, événements Socket, options plugin/agent/kit et tables d’entités.
+- **Liaisons d’injection et de sécurité** déduites des types des paramètres du constructeur, des jetons `@Inject()`, des propriétés injectées, des cibles `@UseGuards`, du graphe `injection` du manifeste Raiton et des imports de paquets statiques (nœuds de paquets externes reliés par `uses`).
 - **Liaisons** depuis les imports/déclarations de `artifacts.bridge.ts` et l’entrée `raiton.artifacts` de `package.json`.
-- **Manifeste Raiton vivant**, lorsqu’il est disponible : routes, événements/abonnés, files/processeurs, commandes/requêtes/handlers CQRS, hooks, modules, agents, kits, serveurs MCP et diagnostics du bridge.
-- **Manifeste Studio** : ressources, routes, plugins, injection, événements, files, hooks et données CQRS fournies par l’hôte.
+- **Manifeste Raiton vivant**, lorsqu’il est disponible : routes (avec middleware/gardes/validation/contrats/rôles/scopes), événements/abonnés, files/processeurs, commandes/requêtes/handlers CQRS avec schémas, hooks, modules, agents, kits, serveurs MCP, sockets et diagnostics du bridge.
+- **Manifeste Studio** : ressources (avec actions, permissions et champs de schéma), routes, plugins, injection, événements, files, hooks et données CQRS fournies par l’hôte.
 
 Le résultat est un graphe typé (`ArchitectureGraph`) dont les nœuds sont répartis par couche (`entry`, `application`, `domain`, `messaging`, `infrastructure`, `module`, `binding`, `external`), avec des arêtes typées (`route`, `injects`, `imports`, `binds`, `handles`, `listens`, `queues`, `schedules`, `requires`, `exposes`, `hooks`) et des frontières.
 
@@ -53,7 +54,7 @@ Toutes les routes exigent la capacité `architecture` et le scope `studio:inspec
 
 - **MCP** : `studio.architecture` avec `view: "map" | "diagram" | "summary"` et filtres optionnels.
 - **GraphQL** : `{ architecture(layer: "...", kind: "...", origin: "...") }`.
-- **UI** : la vue **Architecture** affiche la carte SVG interactive, le détail des nœuds, les filtres et un bouton **Télécharger le HTML**.
+- **UI** : la vue **Architecture** affiche une carte nodale sombre en couches avec un hub projet, des arêtes courbes, un basculement carte/liste/fichiers, la recherche, une barre de filtres (couche et type), le zoom, des modes plein écran natif et pleine page du graphe (boutons dédiés, sortie par `Échap`, état plein écran synchronisé), un panneau de détails (métadonnées rendues avec le visualiseur JSON Arc, liaisons sortantes/entrantes) et un bouton **Télécharger le HTML**. Sa vue **Fichiers** affiche les fichiers et dossiers analysés sous forme d’arborescence navigable au clavier (Arc `TreeView`) à côté des entités du fichier sélectionné. La vue **Pipelines** reprend ce paradigme pour les routes, middlewares, gardes, validation, cache, handlers, contrôleurs, événements, jobs, plugins, hooks, files, modules et ressources, avec des métadonnées de nœuds enrichies et les panneaux chronologie/écosystème/diff.
 
 ```ts
 const graph = await kernel.services.architecture.map(principal, {title: "Plateforme commandes"})

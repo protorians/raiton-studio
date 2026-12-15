@@ -1,4 +1,4 @@
-import {fireEvent, render, screen} from "@testing-library/react"
+import {fireEvent, render, screen, within} from "@testing-library/react"
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest"
 import {clearAccessToken} from "./api/client.ts"
 import {App} from "./app.tsx"
@@ -33,7 +33,7 @@ describe("Studio shell", () => {
 
   it("renders the title and the resolved health", async () => {
     render(<App />)
-    expect(screen.getByRole("heading", {name: "Raiton Studio"})).toBeTruthy()
+    expect(within(screen.getByRole("banner")).getByText("Raiton Studio")).toBeTruthy()
     expect(await screen.findByText("Healthy")).toBeTruthy()
     expect(screen.getAllByText("crud").length).toBeGreaterThan(0)
   })
@@ -48,9 +48,73 @@ describe("Studio shell", () => {
 
   it("shows only navigation entries allowed by active capabilities", async () => {
     render(<App />)
-    expect(await screen.findByRole("button", {name: "Resources"})).toBeTruthy()
-    expect(screen.queryByRole("button", {name: "Database"})).toBeNull()
+    await screen.findByRole("button", {name: "Workspace"})
+    expect(await screen.findByRole("menuitem", {name: "Resources"})).toBeTruthy()
+    expect(screen.queryByRole("menuitem", {name: "Database"})).toBeNull()
     expect(screen.queryByRole("button", {name: "Hub"})).toBeNull()
+  })
+
+  it("groups navigation into at most three top-level entries with submenus open by default", async () => {
+    const capabilities = [
+      "crud",
+      "inspectors",
+      "playground",
+      "agent-console",
+      "seeds",
+      "pipelines",
+      "architecture",
+      "debug-tools",
+      "observability",
+      "database",
+      "hub",
+    ]
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async (url: string) =>
+          new Response(
+            JSON.stringify(
+              String(url).includes("/session")
+                ? {actorId: "alice", tenantId: "acme", scopes: ["studio:admin"], capabilities}
+                : {status: "healthy", capabilities, checks: []},
+            ),
+            {status: 200, headers: {"Content-Type": "application/json"}},
+          ),
+      ),
+    )
+    render(<App />)
+    const nav = await screen.findByRole("navigation", {name: "Studio"})
+    await screen.findByRole("button", {name: "Operations"})
+    expect(
+      within(nav)
+        .getAllByRole("button")
+        .map((button) => button.textContent?.trim()),
+    ).toEqual(["Overview", "Workspace", "Operations"])
+
+    const workspace = within(nav).getByRole("button", {name: "Workspace"})
+    const operations = within(nav).getByRole("button", {name: "Operations"})
+    expect(workspace.getAttribute("aria-expanded")).toBe("true")
+    expect(operations.getAttribute("aria-expanded")).toBe("true")
+    expect(within(nav).getByRole("menuitem", {name: "Resources"})).toBeTruthy()
+    expect(within(nav).getByRole("menuitem", {name: "Architecture"})).toBeTruthy()
+    expect(within(nav).getByRole("menuitem", {name: "Database"})).toBeTruthy()
+    expect(within(nav).getByRole("menuitem", {name: "Diagnostics"})).toBeTruthy()
+
+    fireEvent.click(workspace)
+    expect(workspace.getAttribute("aria-expanded")).toBe("false")
+    expect(within(nav).queryByRole("menuitem", {name: "Resources"})).toBeNull()
+    expect(within(nav).getByRole("menuitem", {name: "Database"})).toBeTruthy()
+
+    fireEvent.click(workspace)
+    expect(workspace.getAttribute("aria-expanded")).toBe("true")
+    expect(within(nav).getByRole("menuitem", {name: "Resources"})).toBeTruthy()
+
+    fireEvent.click(within(nav).getByRole("menuitem", {name: "Database"}))
+    expect(within(nav).getByRole("menuitem", {name: "Database"})).toBeTruthy()
+    expect(within(nav).getByRole("button", {name: "Operations"}).className).toContain("is-active")
+
+    fireEvent.keyDown(document, {key: "Escape"})
+    expect(within(nav).queryByRole("menu")).toBeNull()
   })
 
   it("connects automatically in loopback mode without a token", async () => {

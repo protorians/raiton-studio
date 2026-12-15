@@ -1,0 +1,42 @@
+/*
+ * Arc (uiarc.dev) component tokens mapped onto the Raiton Studio dark palette.
+ * Loaded after foundation.css so the Arc components keep their semantic roles while
+ * matching the Studio surfaces, borders, typography and accent.
+ */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #07070c;
+  --surface: #101017;
+  --surface-raised: #15151f;
+  --surface-muted: #1c1c27;
+  --foreground: #f4f4f7;
+  --text-secondary: #a7a7b4;
+  --text-muted: #7f7f91;
+  --border: #1d1d29;
+  --border-subtle: #171722;
+  --border-strong: #2e2e3d;
+  --accent: #ff7a1a;
+  --accent-strong: #ffa35c;
+  --accent-subtle: rgba(255, 122, 26, 0.14);
+  --accent-foreground: #ffffff;
+  --danger: #fb7185;
+  --success: #3ddc97;
+  --warning: #fbbf24;
+  --info: #60a5fa;
+  --focus-outline: rgba(255, 122, 26, 0.75);
+  --radius-panel: 0.75rem;
+  --radius-control: 0.5rem;
+  --radius-surface: 1rem;
+  --font-body: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --shadow-resting: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-raised: 0 8px 22px rgba(0, 0, 0, 0.32);
+  --shadow-floating: 0 22px 55px rgba(0, 0, 0, 0.45);
+  --control-on: #ff7a1a;
+  --control-glyph: #ffffff;
+  --control-track: #2e2e3d;
+  --control-track-hover: #39394b;
+  --control-thumb: #f4f4f7;
+  --control-thumb-on: #ffffff;
+  --control-fill: #ff7a1a;
+}

@@ -35,9 +35,9 @@ bun run test:ui
 ## Stack
 
 - **Server**: TypeScript strict, Bun, Raiton plugin and CLI primitives. Published as source, no build step.
-- **UI**: React 19, Vite, Tailwind CSS v4. Built into `dist/ui`; the only packaging exception.
-- **Server tests**: `bun test`.
-- **UI tests**: Vitest, Testing Library, happy-dom.
+- **UI**: React 19, Vite, Tailwind CSS v4, overtrue/ui admin components (ui.overtrue.xyz) on shadcn/ui primitives and Radix UI, Arc (uiarc.dev) data components (`motion`), Lucide and Tabler icons. The `@overtrue` registry is configured in `ui/components.json`; components are vendored under `src/components/overtrue/`. Built into `dist/ui`; the only packaging exception.
+- **Server tests**: `bun test`; `tests/e2e/*.spec.ts` drive full HTTP flows through the fetch handler with deterministic in-memory adapters.
+- **UI tests**: Vitest, Testing Library, happy-dom (including a 10,000-row virtualization test and per-view tests for CRUD, inspectors, debug, observability, pipelines, database, hub and diagnostics).
 - **Lint / format**: Biome.
 
 Heavy UI libraries (TanStack Router/Query/Table/Form/Virtual, React Flow, uPlot, CodeMirror) are added with the feature that needs them, not before. This keeps the initial bundle and the dependency surface honest.
@@ -56,7 +56,7 @@ source/
   artifacts.ts        Artifacts exposed to the Raiton bridge
   ports/              Store, debug, inspectors/agents, metrics/storage, database ports
   adapters/           Memory adapters and optional ORM metadata adapters
-  services/           Auth, audit, CRUD, inspectors, playground, seeds, pipelines,
+  services/           Auth, audit, CRUD, saved views, inspectors, playground, seeds, pipelines,
                       debug, observability, database, hub, hooks, diagnostics, OpenAPI
   cqrs/               Shared CQRS bus
   controllers/        REST route definitions and per-family controllers
@@ -65,7 +65,11 @@ source/
   cli/ + commands/    CLI service, JSON output, `raiton studio ...` commands
   bin/                Standalone `raiton-studio` binary
 ui/
-  src/app.tsx         Shell with capability-driven navigation and in-memory bearer auth
+  components.json     shadcn/ui + `@overtrue` registry configuration (aliases `@/*`, install by URL)
+  src/app.tsx         Shell with sidebar navigation and in-memory bearer auth
+  src/components/overtrue/ Vendored overtrue/ui registry components (page header, section card, status badge, JSON viewer, log stream, service map, …)
+  src/components/ui/  Shared shadcn/ui primitives required by overtrue/ui and the shell (button, card, dialog, sidebar, table, …)
+  src/components/arc/ Vendored Arc components (code block, filter toolbar, tree view) and theme tokens
   src/api/            Fetch client (token in memory only)
   src/features/       CRUD, inspectors, playground, agents, seeds, pipelines, architecture,
                       debug, observability, database, hub, overview

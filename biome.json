@@ -1,7 +1,15 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "files": {
-    "includes": ["source/**", "tests/**", "ui/**", "main.console.ts", "examples/**"]
+    "includes": [
+      "source/**",
+      "tests/**",
+      "ui/**",
+      "!ui/src/components/arc",
+      "!ui/src/components/overtrue",
+      "main.console.ts",
+      "examples/**"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -18,6 +26,11 @@
       "quoteStyle": "double",
       "trailingCommas": "all",
       "bracketSpacing": false
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
     }
   }
 }
