@@ -2,6 +2,7 @@ import {Bug, Clock, RefreshCw, Search, Terminal} from "lucide-react"
 import {useCallback, useEffect, useState} from "react"
 import {apiGet, apiPost} from "../../api/client.ts"
 import {FilterToolbar} from "../../components/arc/index.ts"
+import {DetailSheet} from "../../components/detail-sheet.tsx"
 import {
   EmptyState,
   EventTimeline,
@@ -281,9 +282,17 @@ export function DebugView({locale}: {locale: StudioLocale}) {
         )}
       </SectionCard>
 
-      <div className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
+      <DetailSheet
+        open={explained !== null}
+        onOpenChange={(open) => {
+          if (!open) setExplained(null)
+        }}
+        title={t(locale, "debug.rootCause")}
+        description={explained ? `${explained.route} · ${explained.requestId}` : undefined}
+        bodyClassName="space-y-4"
+      >
         {explained ? (
-          <SectionCard className="xl:col-span-2" title={t(locale, "debug.rootCause")} contentClassName="space-y-4">
+          <>
             <p className="text-sm text-foreground">{explained.rootCause ?? "—"}</p>
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-2">
@@ -352,9 +361,9 @@ export function DebugView({locale}: {locale: StudioLocale}) {
                 ))}
               </EventTimeline>
             </div>
-          </SectionCard>
+          </>
         ) : null}
-      </div>
+      </DetailSheet>
 
       <SectionCard
         title={

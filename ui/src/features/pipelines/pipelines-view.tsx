@@ -1,7 +1,8 @@
-import {Clock, GitBranch, Layers, Zap} from "lucide-react"
+import {GitBranch, Layers, Zap} from "lucide-react"
 import {useEffect, useMemo, useState} from "react"
 import {apiGet, apiPost} from "../../api/client.ts"
 import {FilterToolbar} from "../../components/arc/index.ts"
+import {DetailSheet} from "../../components/detail-sheet.tsx"
 import {FlowCanvas, type FlowColumnModel, type FlowNodeModel, type FlowTone} from "../../components/flow-canvas.tsx"
 import {
   IconBell,
@@ -17,7 +18,6 @@ import {
   IconShield,
   IconSliders,
   IconSparkles,
-  IconX,
   IconZap,
 } from "../../components/icons.tsx"
 import {
@@ -378,29 +378,6 @@ export function PipelinesView({locale}: {locale: StudioLocale}) {
 
   const detailBody = selectedNodeData ? (
     <div className="space-y-4">
-      <div className="flow-detail-head">
-        <div className="min-w-0">
-          <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-            {selectedNodeData.type}
-          </p>
-          <h3 className="mt-1.5 text-sm font-semibold text-foreground">{selectedNodeData.label}</h3>
-          <p className="mt-1.5 text-[11px] text-muted-foreground">
-            {selectedNodeData.module ? `${selectedNodeData.module}` : ""}
-            {selectedNodeData.module && selectedNodeData.origin ? " · " : ""}
-            {selectedNodeData.origin ?? ""}
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-sm"
-          className="size-7"
-          aria-label={t(locale, "graph.close")}
-          onClick={() => setSelectedNode(null)}
-        >
-          <IconX className="size-3.5" />
-        </Button>
-      </div>
       {selectedNodeData.metadata && Object.keys(selectedNodeData.metadata).length > 0 ? (
         <section className="space-y-2">
           <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
@@ -463,7 +440,7 @@ export function PipelinesView({locale}: {locale: StudioLocale}) {
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4">
       <SectionCard
-        className="flex min-h-[460px] min-w-0 flex-1 flex-col overflow-hidden"
+        className="flex min-h-[85vh] min-w-0 flex-1 flex-col overflow-hidden"
         contentClassName="flex min-h-0 flex-1 flex-col"
         title={t(locale, "pipelines.title")}
       >
@@ -566,7 +543,6 @@ export function PipelinesView({locale}: {locale: StudioLocale}) {
                   {label: t(locale, "pipelines.plugins"), value: nodeTypeCount.plugin ?? ecosystemPlugins.length},
                 ],
               }}
-              detail={detailBody}
             />
           ) : (
             <div className="map-list-surface">
@@ -612,7 +588,6 @@ export function PipelinesView({locale}: {locale: StudioLocale}) {
                     {t(locale, "common.none")}
                   </p>
                 ) : null}
-                {selectedNodeData ? <aside className="map-list-section max-w-md">{detailBody}</aside> : null}
               </div>
             </div>
           )}
@@ -664,41 +639,6 @@ export function PipelinesView({locale}: {locale: StudioLocale}) {
               ))}
             </ul>
           )}
-          {timeline ? (
-            <div className="space-y-3 rounded-lg border border-border bg-secondary/30 p-4">
-              <h3 className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                <Clock className="size-3.5 text-primary-soft" aria-hidden="true" />
-                {t(locale, "pipelines.timeline")} — <span className="font-mono">{timeline.routeId}</span>
-              </h3>
-              <ol className="space-y-2.5">
-                {timeline.timeline.map((step) => {
-                  const duration = step.durationMs ?? 0
-                  const max = Math.max(1, ...timeline.timeline.map((entry) => entry.durationMs ?? 0))
-                  return (
-                    <li
-                      key={`${step.kind}:${step.name}:${step.durationMs ?? 0}:${step.status ?? ""}`}
-                      className="text-xs"
-                    >
-                      <div className="flex justify-between gap-2">
-                        <span>
-                          <span className="font-mono">{step.kind}</span> · {step.name}
-                          {step.status ? ` [${step.status}]` : ""}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">{duration}ms</span>
-                      </div>
-                      <ResourceProgress
-                        className="mt-1.5"
-                        label={step.name}
-                        value={Math.max(4, Math.round((duration / max) * 100))}
-                        max={100}
-                        valueLabel={`${duration}ms`}
-                      />
-                    </li>
-                  )
-                })}
-              </ol>
-            </div>
-          ) : null}
         </SectionCard>
 
         <SectionCard
@@ -832,6 +772,57 @@ export function PipelinesView({locale}: {locale: StudioLocale}) {
           </div>
         </div>
       </SectionCard>
+
+      <DetailSheet
+        open={selectedNodeData !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedNode(null)
+        }}
+        title={selectedNodeData ? selectedNodeData.label : t(locale, "graph.details")}
+        description={
+          selectedNodeData
+            ? [selectedNodeData.type, selectedNodeData.module, selectedNodeData.origin].filter(Boolean).join(" · ")
+            : undefined
+        }
+      >
+        {detailBody}
+      </DetailSheet>
+
+      <DetailSheet
+        open={timeline !== null}
+        onOpenChange={(open) => {
+          if (!open) setTimeline(null)
+        }}
+        title={t(locale, "pipelines.timeline")}
+        description={timeline?.routeId}
+      >
+        {timeline ? (
+          <ol className="space-y-2.5">
+            {timeline.timeline.map((step) => {
+              const duration = step.durationMs ?? 0
+              const max = Math.max(1, ...timeline.timeline.map((entry) => entry.durationMs ?? 0))
+              return (
+                <li key={`${step.kind}:${step.name}:${step.durationMs ?? 0}:${step.status ?? ""}`} className="text-xs">
+                  <div className="flex justify-between gap-2">
+                    <span>
+                      <span className="font-mono">{step.kind}</span> · {step.name}
+                      {step.status ? ` [${step.status}]` : ""}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">{duration}ms</span>
+                  </div>
+                  <ResourceProgress
+                    className="mt-1.5"
+                    label={step.name}
+                    value={Math.max(4, Math.round((duration / max) * 100))}
+                    max={100}
+                    valueLabel={`${duration}ms`}
+                  />
+                </li>
+              )
+            })}
+          </ol>
+        ) : null}
+      </DetailSheet>
 
       {error ? (
         <Alert variant="destructive">

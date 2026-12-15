@@ -197,6 +197,99 @@ function metaParts(value: string): Array<{key: string; label: string}> {
     })
 }
 
+function assignNodeRows(
+  columns: FlowColumnModel[],
+  edges: FlowEdgeModel[],
+): {rows: Map<string, number>; maxRow: number} {
+  const nodeColumn = new Map<string, number>()
+  const rows = new Map<string, number>()
+  let maxRows = 1
+  columns.forEach((column, columnIndex) => {
+    maxRows = Math.max(maxRows, column.nodes.length)
+    column.nodes.forEach((node, nodeIndex) => {
+      nodeColumn.set(node.id, columnIndex)
+      rows.set(node.id, nodeIndex)
+    })
+  })
+  if (columns.length <= 1) return {rows, maxRow: maxRows - 1}
+
+  const neighbors = new Map<string, Set<string>>()
+  for (const edge of edges) {
+    if (edge.source === edge.target) continue
+    if (!nodeColumn.has(edge.source) || !nodeColumn.has(edge.target)) continue
+    let sourceNeighbors = neighbors.get(edge.source)
+    if (!sourceNeighbors) {
+      sourceNeighbors = new Set()
+      neighbors.set(edge.source, sourceNeighbors)
+    }
+    sourceNeighbors.add(edge.target)
+    let targetNeighbors = neighbors.get(edge.target)
+    if (!targetNeighbors) {
+      targetNeighbors = new Set()
+      neighbors.set(edge.target, targetNeighbors)
+    }
+    targetNeighbors.add(edge.source)
+  }
+
+  const maxRowIndex = maxRows - 1
+  for (let sweep = 0; sweep < 8; sweep += 1) {
+    const columnOrder =
+      sweep % 2 === 0
+        ? columns.map((_, columnIndex) => columnIndex)
+        : columns.map((_, columnIndex) => columns.length - 1 - columnIndex)
+    let changed = false
+    for (const columnIndex of columnOrder) {
+      const column = columns[columnIndex]
+      if (!column || column.nodes.length <= 1) continue
+      const candidates = column.nodes.map((node, index) => {
+        let target = rows.get(node.id) ?? index
+        const related = neighbors.get(node.id)
+        if (related && related.size > 0) {
+          let sum = 0
+          let count = 0
+          for (const relatedId of related) {
+            if (nodeColumn.get(relatedId) === columnIndex) continue
+            const relatedRow = rows.get(relatedId)
+            if (relatedRow === undefined) continue
+            sum += relatedRow
+            count += 1
+          }
+          if (count > 0) target = sum / count
+        }
+        return {node, index, target}
+      })
+      candidates.sort((left, right) => left.target - right.target || left.index - right.index)
+      const used = new Set<number>()
+      for (const candidate of candidates) {
+        const desired = Math.max(0, Math.min(maxRowIndex, Math.round(candidate.target)))
+        let bestRow = desired
+        if (used.has(bestRow)) {
+          let bestDistance = Number.POSITIVE_INFINITY
+          for (let row = 0; row <= maxRowIndex; row += 1) {
+            if (used.has(row)) continue
+            const distance = Math.abs(row - candidate.target)
+            if (distance < bestDistance) {
+              bestDistance = distance
+              bestRow = row
+            }
+          }
+        }
+        used.add(bestRow)
+        const current = rows.get(candidate.node.id)
+        if (current !== bestRow) {
+          rows.set(candidate.node.id, bestRow)
+          changed = true
+        }
+      }
+    }
+    if (!changed && sweep >= 1) break
+  }
+
+  let maxRow = 0
+  for (const row of rows.values()) maxRow = Math.max(maxRow, row)
+  return {rows, maxRow}
+}
+
 function edgePath(source: NodePosition, target: NodePosition): string {
   if (target.x > source.x + 20) {
     const x1 = source.x + source.w
@@ -371,13 +464,24 @@ export function FlowCanvas({
   const visibilityKeyRef = useRef("")
 
   const nonEmptyColumns = useMemo(() => columns.filter((column) => column.nodes.length > 0), [columns])
+  const rowAssignment = useMemo(() => assignNodeRows(nonEmptyColumns, edges), [nonEmptyColumns, edges])
+  const orderedColumns = useMemo(
+    () =>
+      nonEmptyColumns.map((column) => ({
+        ...column,
+        nodes: [...column.nodes].sort(
+          (left, right) => (rowAssignment.rows.get(left.id) ?? 0) - (rowAssignment.rows.get(right.id) ?? 0),
+        ),
+      })),
+    [nonEmptyColumns, rowAssignment],
+  )
   const layout = useMemo(() => {
     const leftBase = root ? START_X + HUB_W + HUB_GAP : START_X
     const positions = new Map<string, NodePosition>()
-    let maxRows = 1
+    const maxRows = rowAssignment.maxRow + 1
     nonEmptyColumns.forEach((column, columnIndex) => {
-      maxRows = Math.max(maxRows, column.nodes.length)
-      column.nodes.forEach((node, rowIndex) => {
+      column.nodes.forEach((node) => {
+        const rowIndex = rowAssignment.rows.get(node.id) ?? 0
         const wrapperY = START_Y + rowIndex * SLOT_H
         positions.set(node.id, {
           x: leftBase + columnIndex * (CARD_W + COL_GAP),
@@ -401,19 +505,19 @@ export function FlowCanvas({
         : leftBase + 320,
     )
     return {width, height, leftBase, positions, hub: {x: START_X, y: hubY, w: HUB_W, h: hubHeight}}
-  }, [nonEmptyColumns, root])
+  }, [nonEmptyColumns, root, rowAssignment])
 
   const isoLayout = useMemo<IsoLayout>(() => {
-    if (nonEmptyColumns.length === 0 && !root) {
+    if (orderedColumns.length === 0 && !root) {
       return {width: 720, height: 420, positions: new Map(), towers: [], planes: [], gridLines: []}
     }
 
-    const maxNodes = Math.max(1, ...nonEmptyColumns.map((column) => column.nodes.length))
+    const maxNodes = Math.max(1, ...orderedColumns.map((column) => column.nodes.length))
     const gridCols = maxNodes <= 1 ? 1 : maxNodes <= 4 ? 2 : maxNodes <= 9 ? 3 : 4
     const maxRows = Math.ceil(maxNodes / gridCols)
     const halfW = ((gridCols - 1) * ISO_X_STEP) / 2 + ISO_PAD_X
     const halfD = ((maxRows - 1) * ISO_Y_STEP) / 2 + ISO_PAD_Y
-    const layerCount = nonEmptyColumns.length + (root ? 1 : 0)
+    const layerCount = orderedColumns.length + (root ? 1 : 0)
 
     // All architectural layers share the same z level and flow in order from
     // start to end, laid out like reading rows on the isometric base plane.
@@ -518,7 +622,7 @@ export function FlowCanvas({
       rawRootSpire = {baseCenter: rawRoot, base, top: spireTop, height: spireHeight}
     }
 
-    nonEmptyColumns.forEach((column, columnIndex) => {
+    orderedColumns.forEach((column, columnIndex) => {
       const layerIndex = columnStart + columnIndex
       const center = layerCenter(layerIndex)
       const top = planeCorners.map(([x, y]) => projectIso(center.x + x, center.y + y, 0))
@@ -718,7 +822,7 @@ export function FlowCanvas({
       root: rawRoot ? {cx: rawRoot.x + offsetX, cy: rawRoot.y + offsetY} : undefined,
       rootSpire,
     }
-  }, [nonEmptyColumns, root])
+  }, [orderedColumns, root])
 
   const activePositions = mode === "isometric" ? isoLayout.positions : layout.positions
   const activeWidth = mode === "isometric" ? isoLayout.width : layout.width

@@ -153,6 +153,175 @@ describe("ArchitectureView", () => {
     expect(screen.queryByRole("button", {name: "OrdersRepository, repository"})).toBeNull()
   })
 
+  it("groups columns by artifact kind rather than architecture layer", async () => {
+    const artifacts = {
+      ...graph,
+      nodes: [
+        {
+          id: "controller_Orders",
+          kind: "controller",
+          layer: "entry",
+          label: "OrdersController",
+          file: "orders.controller.ts",
+        },
+        {
+          id: "route_GET_orders",
+          kind: "route",
+          layer: "entry",
+          label: "GET /orders",
+          file: "routes.ts",
+          metadata: {controller: "OrdersController", handler: "list"},
+        },
+        {
+          id: "service_Orders",
+          kind: "service",
+          layer: "application",
+          label: "OrdersService",
+          file: "orders.service.ts",
+        },
+      ],
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify(artifacts), {status: 200, headers: {"Content-Type": "application/json"}}),
+      ),
+    )
+    render(<ArchitectureView locale="en" />)
+    await screen.findByRole("button", {name: "OrdersController, controller"})
+    fireEvent.click(screen.getByRole("button", {name: "List"}))
+    expect(screen.getByRole("heading", {name: /Routes/})).toBeTruthy()
+    expect(screen.getByRole("heading", {name: /Controllers/})).toBeTruthy()
+    expect(screen.getByRole("heading", {name: /Services/})).toBeTruthy()
+    expect(screen.queryByRole("heading", {name: /^Entry/})).toBeNull()
+    expect(screen.queryByRole("heading", {name: /^Application/})).toBeNull()
+  })
+
+  it("searches case-sensitively across every available node field and metadata", async () => {
+    const enriched = {
+      ...graph,
+      nodes: [
+        ...graph.nodes.map((node) =>
+          node.id === "controller_Orders"
+            ? {...node, metadata: {guards: ["AuthGuard"], routes: [{method: "GET", path: "/orders"}]}}
+            : node,
+        ),
+        {
+          id: "route_GET_orders",
+          kind: "route",
+          layer: "entry",
+          label: "GET /orders",
+          file: "routes.ts",
+          metadata: {controller: "OrdersController", handler: "list", method: "GET", path: "/orders"},
+        },
+        {
+          id: "hook_OrdersHook",
+          kind: "hook",
+          layer: "application",
+          label: "OrdersHook",
+          metadata: {phase: "beforeCreate", priority: 10},
+        },
+      ],
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify(enriched), {status: 200, headers: {"Content-Type": "application/json"}}),
+      ),
+    )
+    render(<ArchitectureView locale="en" />)
+    await screen.findByRole("button", {name: "OrdersController, controller"})
+    const search = screen.getByLabelText("Search")
+
+    fireEvent.change(search, {target: {value: "ordersrepository"}})
+    expect(screen.queryByRole("button", {name: "OrdersRepository, repository"})).toBeNull()
+    fireEvent.change(search, {target: {value: "OrdersRepository"}})
+    expect(screen.getByRole("button", {name: "OrdersRepository, repository"})).toBeTruthy()
+
+    fireEvent.change(search, {target: {value: "AuthGuard"}})
+    expect(screen.getByRole("button", {name: "OrdersController, controller"})).toBeTruthy()
+    expect(screen.queryByRole("button", {name: "OrdersRepository, repository"})).toBeNull()
+    fireEvent.change(search, {target: {value: "authguard"}})
+    expect(screen.queryByRole("button", {name: "OrdersController, controller"})).toBeNull()
+
+    fireEvent.change(search, {target: {value: "beforeCreate"}})
+    expect(screen.getByRole("button", {name: "OrdersHook, hook"})).toBeTruthy()
+    expect(screen.queryByRole("button", {name: "OrdersController, controller"})).toBeNull()
+
+    fireEvent.change(search, {target: {value: "route_GET_orders"}})
+    expect(screen.getByRole("button", {name: "GET /orders, route"})).toBeTruthy()
+    expect(screen.queryByRole("button", {name: "OrdersHook, hook"})).toBeNull()
+  })
+
+  it("aligns connected blocks on the same row across artifact columns", async () => {
+    const connected = {
+      ...graph,
+      nodes: [
+        {id: "route_A", kind: "route", layer: "entry", label: "Route A", file: "routes.ts"},
+        {id: "route_B", kind: "route", layer: "entry", label: "Route B", file: "routes.ts"},
+        {
+          id: "controller_B",
+          kind: "controller",
+          layer: "entry",
+          label: "Controller B",
+          file: "orders.controller.ts",
+        },
+        {
+          id: "controller_A",
+          kind: "controller",
+          layer: "entry",
+          label: "Controller A",
+          file: "orders.controller.ts",
+        },
+      ],
+      edges: [
+        {id: "edge_a", source: "route_A", target: "controller_A", kind: "handles"},
+        {id: "edge_b", source: "route_B", target: "controller_B", kind: "handles"},
+      ],
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify(connected), {status: 200, headers: {"Content-Type": "application/json"}}),
+      ),
+    )
+    render(<ArchitectureView locale="en" />)
+    const routeA = (await screen.findByRole("button", {name: "Route A, route"})) as HTMLElement
+    const routeB = screen.getByRole("button", {name: "Route B, route"}) as HTMLElement
+    const controllerA = screen.getByRole("button", {name: "Controller A, controller"}) as HTMLElement
+    const controllerB = screen.getByRole("button", {name: "Controller B, controller"}) as HTMLElement
+    expect(routeA.style.top).toBe(controllerA.style.top)
+    expect(routeB.style.top).toBe(controllerB.style.top)
+    expect(routeA.style.top).not.toBe(routeB.style.top)
+  })
+
+  it("shows connected blocks on demand when searching", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () => new Response(JSON.stringify(graph), {status: 200, headers: {"Content-Type": "application/json"}}),
+      ),
+    )
+    render(<ArchitectureView locale="en" />)
+    await screen.findByRole("button", {name: "OrdersController, controller"})
+    const search = screen.getByLabelText("Search")
+    const toggle = screen.getByRole("checkbox", {name: "Show connected"}) as HTMLButtonElement
+    expect(toggle.disabled).toBe(true)
+    fireEvent.change(search, {target: {value: "OrdersRepository"}})
+    expect(screen.getByRole("button", {name: "OrdersRepository, repository"})).toBeTruthy()
+    expect(screen.queryByRole("button", {name: "OrdersController, controller"})).toBeNull()
+    expect(toggle.disabled).toBe(false)
+    fireEvent.click(toggle)
+    expect(screen.getByRole("button", {name: "OrdersController, controller"})).toBeTruthy()
+    expect(screen.getByRole("button", {name: "OrdersService, service"})).toBeTruthy()
+    expect(screen.getByRole("button", {name: "OrdersRepository, repository"})).toBeTruthy()
+    fireEvent.click(toggle)
+    expect(screen.queryByRole("button", {name: "OrdersController, controller"})).toBeNull()
+  })
+
   it("switches between map and list, zooms and shows enriched metadata", async () => {
     const enriched = {
       ...graph,

@@ -78,6 +78,13 @@
   --sidebar-accent-foreground: #f4f4f7;
   --sidebar-border: #1d1d29;
   --sidebar-ring: #ff7a1a;
+  /* Protorians "Retro" mark, tinted with the @raiton/studio orange palette. */
+  --studio-logo-shell: #ff9a3d;
+  --studio-logo-core: #ff6a12;
+  --studio-logo-accent: #ff5200;
+  --studio-logo-line: #ffc48a;
+  --studio-logo-detail: #b4551a;
+  --studio-logo-highlight: #ffb066;
 }
 
 html,
@@ -1508,6 +1515,153 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Brand splash ------------------------------------------------------------ */
+
+.studio-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  background: #07070c;
+  animation: studio-splash-in 420ms ease-out both;
+}
+
+.studio-splash.is-leaving {
+  pointer-events: none;
+  animation: studio-splash-out 460ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.studio-splash-grid {
+  position: absolute;
+  inset: -10%;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(circle at 50% 46%, #000 0%, transparent 66%);
+  mask-image: radial-gradient(circle at 50% 46%, #000 0%, transparent 66%);
+  opacity: 0.6;
+}
+
+.studio-splash-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.studio-splash-emblem {
+  display: grid;
+  place-items: center;
+  width: clamp(108px, 17vw, 164px);
+  aspect-ratio: 1;
+  border-radius: 32%;
+  animation: studio-splash-rise 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.studio-splash-logo {
+  width: 58%;
+}
+
+.studio-splash-word {
+  margin-top: 26px;
+  color: #f7f7fb;
+  font-size: clamp(20px, 2.4vw, 26px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  animation: studio-splash-fade 720ms 90ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.studio-splash-word span {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.studio-splash-scope {
+  margin-top: 8px;
+  color: var(--primary-soft);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  animation: studio-splash-fade 720ms 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.studio-splash-track {
+  width: min(196px, 40vw);
+  height: 2px;
+  margin-top: 22px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  animation: studio-splash-fade 720ms 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.studio-splash-track span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transform-origin: left center;
+  animation: studio-splash-load 1150ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes studio-splash-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes studio-splash-out {
+  from {
+    opacity: 1;
+    visibility: visible;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes studio-splash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes studio-splash-fade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes studio-splash-load {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 @media (max-width: 780px) {
   .flow-detail {
     width: min(320px, calc(100% - 24px));
@@ -1546,6 +1700,23 @@ body {
   .flow-node-status.status-bad::after,
   .flow-node-card-ring {
     animation: none;
+  }
+
+  .studio-splash,
+  .studio-splash-emblem,
+  .studio-splash-word,
+  .studio-splash-scope,
+  .studio-splash-track,
+  .studio-splash-track span {
+    animation: none;
+  }
+
+  .studio-splash.is-leaving {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 160ms linear,
+      visibility 160ms linear;
   }
 
   .flow-node-card,

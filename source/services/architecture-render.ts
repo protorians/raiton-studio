@@ -277,7 +277,8 @@ footer.foot { padding: 8px 18px; color: var(--muted); font-size: 11px; border-to
     <p class="subtitle">Deterministic map from artifacts, bindings and injection · ${escapeHtml(graph.source)} · ${escapeHtml(graph.generatedAt)}</p>
   </div>
   <div class="toolbar" role="toolbar" aria-label="Diagram controls">
-    <label>Search <input id="search" type="search" placeholder="Node, kind, file…" autocomplete="off"></label>
+    <label>Search <input id="search" type="search" placeholder="Node, kind, file, metadata…" autocomplete="off"></label>
+    <label><input id="show-connected" type="checkbox" autocomplete="off"> Show connected</label>
     <label>Layer <select id="layer-filter" aria-label="Filter by layer"></select></label>
     <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
     <button type="button" id="zoom-reset" aria-label="Reset zoom">100%</button>
@@ -319,6 +320,40 @@ footer.foot { padding: 8px 18px; color: var(--muted); font-size: 11px; border-to
     binding: "Bindings",
     external: "External"
   };
+  var ARTIFACT_ORDER = [
+    "route", "controller", "socket", "mcp", "middleware", "guard", "hook", "handler",
+    "service", "plugin", "agent", "resource", "entity", "command", "query", "event",
+    "subscriber", "queue", "processor", "scheduler", "repository", "adapter", "module",
+    "kit", "bridge", "external"
+  ];
+  var ARTIFACT_LABELS = {
+    route: "Routes",
+    controller: "Controllers",
+    socket: "Sockets",
+    mcp: "MCP",
+    middleware: "Middleware",
+    guard: "Guards",
+    hook: "Hooks",
+    handler: "Handlers",
+    service: "Services",
+    plugin: "Plugins",
+    agent: "Agents",
+    resource: "Resources",
+    entity: "Entities",
+    command: "Commands",
+    query: "Queries",
+    event: "Events",
+    subscriber: "Subscribers",
+    queue: "Queues",
+    processor: "Processors",
+    scheduler: "Schedulers",
+    repository: "Repositories",
+    adapter: "Adapters",
+    module: "Modules",
+    kit: "Kits",
+    bridge: "Bridges",
+    external: "External"
+  };
   var LEGEND = [
     { id: "controller", label: "Controllers / entry", color: "#0ea5e9" },
     { id: "service", label: "Services / plugins / modules", color: "#10b981" },
@@ -331,6 +366,7 @@ footer.foot { padding: 8px 18px; color: var(--muted); font-size: 11px; border-to
   var state = {
     layer: "all",
     search: "",
+    showConnected: false,
     selected: null,
     reach: null,
     zoom: 1
@@ -366,31 +402,64 @@ footer.foot { padding: 8px 18px; color: var(--muted); font-size: 11px; border-to
     return value.length > max ? value.slice(0, max - 1) + "…" : value;
   }
   function matchesSearch(node) {
-    if (!state.search) return true;
+    var query = (state.search || "").trim();
+    if (!query) return true;
     var haystack = [
-      node.label,
-      node.kind,
-      node.layer,
+      node.id || "",
+      node.name || "",
+      node.label || "",
+      node.kind || "",
+      node.layer || "",
       node.file || "",
       node.package || "",
       node.origin || "",
       JSON.stringify(node.metadata || {})
-    ].join(" ").toLowerCase();
-    return haystack.indexOf(state.search) !== -1;
+    ].join("\\n");
+    return haystack.indexOf(query) !== -1;
   }
   function filteredNodes() {
     return graph.nodes.filter(function (node) {
       return state.layer === "all" || node.layer === state.layer;
     });
   }
+  function searchMatches() {
+    var query = (state.search || "").trim();
+    if (!query) return null;
+    var visible = filteredNodes();
+    var matches = new Set();
+    visible.forEach(function (node) {
+      if (matchesSearch(node)) matches.add(node.id);
+    });
+    if (!state.showConnected || matches.size === 0) return matches;
+    var allowed = new Set(visible.map(function (node) { return node.id; }));
+    var adjacency = new Map();
+    graph.edges.forEach(function (edge) {
+      if (!allowed.has(edge.source) || !allowed.has(edge.target)) return;
+      if (!adjacency.has(edge.source)) adjacency.set(edge.source, []);
+      if (!adjacency.has(edge.target)) adjacency.set(edge.target, []);
+      adjacency.get(edge.source).push(edge.target);
+      adjacency.get(edge.target).push(edge.source);
+    });
+    var queue = Array.from(matches);
+    for (var index = 0; index < queue.length; index += 1) {
+      var current = queue[index];
+      (adjacency.get(current) || []).forEach(function (related) {
+        if (matches.has(related)) return;
+        matches.add(related);
+        queue.push(related);
+      });
+    }
+    return matches;
+  }
   function layout(nodes) {
     var groups = new Map();
-    LAYERS.forEach(function (layer) { groups.set(layer, []); });
+    var kinds = ARTIFACT_ORDER.slice();
     nodes.forEach(function (node) {
-      if (!groups.has(node.layer)) groups.set(node.layer, []);
-      groups.get(node.layer).push(node);
+      if (kinds.indexOf(node.kind) === -1) kinds.push(node.kind);
+      if (!groups.has(node.kind)) groups.set(node.kind, []);
+      groups.get(node.kind).push(node);
     });
-    var activeLayers = LAYERS.filter(function (layer) { return (groups.get(layer) || []).length > 0; });
+    var activeKinds = kinds.filter(function (kind) { return (groups.get(kind) || []).length > 0; });
     var nodeW = 236;
     var nodeH = 64;
     var gapY = 20;
@@ -398,25 +467,25 @@ footer.foot { padding: 8px 18px; color: var(--muted); font-size: 11px; border-to
     var startY = 122;
     var colGap = 304;
     var maxRows = 1;
-    activeLayers.forEach(function (layer) {
-      maxRows = Math.max(maxRows, groups.get(layer).length);
+    activeKinds.forEach(function (kind) {
+      maxRows = Math.max(maxRows, groups.get(kind).length);
     });
-    var width = Math.max(980, startX + activeLayers.length * colGap + 30);
+    var width = Math.max(980, startX + activeKinds.length * colGap + 30);
     var height = Math.max(440, startY + maxRows * (nodeH + gapY) + 70);
     var positions = new Map();
-    activeLayers.forEach(function (layer, layerIndex) {
-      var column = groups.get(layer) || [];
+    activeKinds.forEach(function (kind, kindIndex) {
+      var column = groups.get(kind) || [];
       column.forEach(function (node, rowIndex) {
         positions.set(node.id, {
-          x: startX + layerIndex * colGap,
+          x: startX + kindIndex * colGap,
           y: startY + rowIndex * (nodeH + gapY),
           w: nodeW,
           h: nodeH,
-          layer: layer
+          kind: kind
         });
       });
     });
-    return { width: width, height: height, layers: activeLayers, groups: groups, positions: positions };
+    return { width: width, height: height, kinds: activeKinds, groups: groups, positions: positions };
   }
   function renderLegend() {
     var legend = document.getElementById("legend");
@@ -479,9 +548,9 @@ footer.foot { padding: 8px 18px; color: var(--muted); font-size: 11px; border-to
     defs.appendChild(marker);
     svg.appendChild(defs);
 
-    model.layers.forEach(function (layer, layerIndex) {
-      var column = model.groups.get(layer) || [];
-      var x = 42 + layerIndex * 304;
+    model.kinds.forEach(function (kind, kindIndex) {
+      var column = model.groups.get(kind) || [];
+      var x = 42 + kindIndex * 304;
       var top = 50;
       var bottom = model.height - 28;
       svg.appendChild(svgEl("rect", {
@@ -492,7 +561,7 @@ footer.foot { padding: 8px 18px; color: var(--muted); font-size: 11px; border-to
         rx: 14,
         class: "layer-bg"
       }));
-      svg.appendChild(svgEl("text", { x: x - 2, y: top + 24, class: "layer-title" }, LAYER_LABELS[layer] || layer));
+      svg.appendChild(svgEl("text", { x: x - 2, y: top + 24, class: "layer-title" }, ARTIFACT_LABELS[kind] || kind));
       svg.appendChild(svgEl("text", {
         x: x - 2,
         y: top + 40,
@@ -614,13 +683,12 @@ footer.foot { padding: 8px 18px; color: var(--muted); font-size: 11px; border-to
   function updateHighlight() {
     var reachSet = null;
     if (state.selected && state.reach) reachSet = computeReach(state.selected, state.reach);
-    var search = state.search.trim().toLowerCase();
+    var matches = searchMatches();
     nodeElements.forEach(function (element, id) {
-      var node = nodeById.get(id);
       element.classList.toggle("selected", state.selected === id);
       element.classList.toggle("reached", Boolean(reachSet && reachSet.has(id) && id !== state.selected));
       var dimmed = false;
-      if (search && node && !matchesSearch(node)) dimmed = true;
+      if (matches && !matches.has(id)) dimmed = true;
       if (reachSet && !reachSet.has(id)) dimmed = true;
       element.classList.toggle("dimmed", dimmed);
     });
@@ -628,11 +696,7 @@ footer.foot { padding: 8px 18px; color: var(--muted); font-size: 11px; border-to
       var incident = state.selected && (entry.edge.source === state.selected || entry.edge.target === state.selected);
       var dimmed = false;
       if (reachSet && !(reachSet.has(entry.edge.source) && reachSet.has(entry.edge.target))) dimmed = true;
-      if (search) {
-        var source = nodeById.get(entry.edge.source);
-        var target = nodeById.get(entry.edge.target);
-        if ((source && !matchesSearch(source)) || (target && !matchesSearch(target))) dimmed = true;
-      }
+      if (matches && (!matches.has(entry.edge.source) || !matches.has(entry.edge.target))) dimmed = true;
       entry.path.classList.toggle("incident", Boolean(incident));
       entry.path.classList.toggle("dimmed", dimmed);
       if (entry.label) entry.label.classList.toggle("dimmed", dimmed);
@@ -786,9 +850,13 @@ footer.foot { padding: 8px 18px; color: var(--muted); font-size: 11px; border-to
     state.search = event.target.value || "";
     updateHighlight();
   });
+  document.getElementById("show-connected").addEventListener("change", function (event) {
+    state.showConnected = Boolean(event.target.checked);
+    updateHighlight();
+  });
   document.getElementById("search").addEventListener("keydown", function (event) {
     if (event.key === "Enter") {
-      var query = (state.search || "").trim().toLowerCase();
+      var query = (state.search || "").trim();
       if (!query) return;
       var first = graph.nodes.find(function (node) { return matchesSearch(node); });
       if (first) {

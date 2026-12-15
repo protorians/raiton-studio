@@ -2,7 +2,8 @@ import {ChevronDown, Columns3, Database, Download, Filter, Layers, Shield, Termi
 import {useEffect, useMemo, useState} from "react"
 import {apiGet, apiPost} from "../../api/client.ts"
 import {CodeBlock, FilterToolbar} from "../../components/arc/index.ts"
-import {EmptyState, SectionCard, StatusBadge} from "../../components/overtrue/index.ts"
+import {DetailSheet} from "../../components/detail-sheet.tsx"
+import {EmptyState, JsonViewer, SectionCard, StatusBadge} from "../../components/overtrue/index.ts"
 import {
   Alert,
   AlertDescription,
@@ -102,6 +103,7 @@ export function DatabaseView({locale}: {locale: StudioLocale}) {
   const [schemaError, setSchemaError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [schemaOpen, setSchemaOpen] = useState(false)
+  const [selectedRow, setSelectedRow] = useState<Record<string, unknown> | null>(null)
 
   useEffect(() => {
     apiGet<{tables: DatabaseTable[]}>("/database/schema")
@@ -144,6 +146,7 @@ export function DatabaseView({locale}: {locale: StudioLocale}) {
 
   function openTable(table: DatabaseTable) {
     setSelectedTable(table)
+    setSelectedRow(null)
     setOffset(0)
     setSort("")
     setFilterField(table.columns[0]?.name ?? "")
@@ -657,16 +660,30 @@ export function DatabaseView({locale}: {locale: StudioLocale}) {
                     {rowColumns.map((column) => (
                       <TableHead key={column}>{column}</TableHead>
                     ))}
+                    <TableHead>actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {result.rows.map((row) => (
-                    <TableRow key={JSON.stringify(row)}>
+                    <TableRow key={JSON.stringify(row)} className="cursor-pointer" onClick={() => setSelectedRow(row)}>
                       {rowColumns.map((column) => (
                         <TableCell key={column} className="font-mono text-[11.5px]">
                           {row[column] === null || row[column] === undefined ? "" : String(row[column])}
                         </TableCell>
                       ))}
+                      <TableCell className="whitespace-nowrap">
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setSelectedRow(row)
+                          }}
+                        >
+                          {t(locale, "common.open")}
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -675,6 +692,25 @@ export function DatabaseView({locale}: {locale: StudioLocale}) {
           ) : null}
         </div>
       </div>
+
+      <DetailSheet
+        open={selectedRow !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedRow(null)
+        }}
+        title={t(locale, "database.rowDetail")}
+        description={selectedTable?.name}
+      >
+        {selectedRow ? (
+          <JsonViewer
+            data={selectedRow}
+            rootName={selectedTable?.name ?? "row"}
+            title={t(locale, "database.rowDetail")}
+            defaultExpandDepth={2}
+            maxHeight={420}
+          />
+        ) : null}
+      </DetailSheet>
     </section>
   )
 }

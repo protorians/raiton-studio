@@ -2,8 +2,10 @@ import {Activity, Clock, Database, Layers, Sliders, Zap} from "lucide-react"
 import {useCallback, useEffect, useMemo, useState} from "react"
 import {apiGet} from "../../api/client.ts"
 import {FilterToolbar} from "../../components/arc/index.ts"
+import {DetailSheet} from "../../components/detail-sheet.tsx"
 import {
   EmptyState,
+  JsonViewer,
   ResourceProgress,
   SearchField,
   SectionCard,
@@ -13,6 +15,7 @@ import {
 import {
   Alert,
   AlertDescription,
+  Button,
   Label,
   NativeSelect,
   Table,
@@ -75,6 +78,7 @@ export function ObservabilityView({locale}: {locale: StudioLocale}) {
   const [storageState, setStorageState] = useState<StorageSnapshot | null>(null)
   const [range, setRange] = useState("15m")
   const [routeFilter, setRouteFilter] = useState("")
+  const [selectedRoute, setSelectedRoute] = useState<RouteMetric | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async (selectedRange: string) => {
@@ -293,11 +297,12 @@ export function ObservabilityView({locale}: {locale: StudioLocale}) {
                     <TableHead>p50</TableHead>
                     <TableHead>p95</TableHead>
                     <TableHead>p99</TableHead>
+                    <TableHead>actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {slowRoutes.map((route) => (
-                    <TableRow key={route.route}>
+                    <TableRow key={route.route} className="cursor-pointer" onClick={() => setSelectedRoute(route)}>
                       <TableCell className="font-mono text-foreground">{route.route}</TableCell>
                       <TableCell>{route.requests}</TableCell>
                       <TableCell className={route.errors > 0 ? "text-destructive" : undefined}>
@@ -306,6 +311,19 @@ export function ObservabilityView({locale}: {locale: StudioLocale}) {
                       <TableCell>{route.p50}ms</TableCell>
                       <TableCell>{route.p95}ms</TableCell>
                       <TableCell>{route.p99}ms</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setSelectedRoute(route)
+                          }}
+                        >
+                          {t(locale, "common.open")}
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -415,6 +433,25 @@ export function ObservabilityView({locale}: {locale: StudioLocale}) {
           </div>
         )}
       </SectionCard>
+
+      <DetailSheet
+        open={selectedRoute !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedRoute(null)
+        }}
+        title={t(locale, "observability.routeDetail")}
+        description={selectedRoute?.route}
+      >
+        {selectedRoute ? (
+          <JsonViewer
+            data={selectedRoute}
+            rootName="route"
+            title={selectedRoute.route}
+            defaultExpandDepth={2}
+            maxHeight={360}
+          />
+        ) : null}
+      </DetailSheet>
     </section>
   )
 }

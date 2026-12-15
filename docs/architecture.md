@@ -19,7 +19,7 @@ The result is a typed graph (`ArchitectureGraph`) with nodes in layers (`entry`,
 
 1. **Graph JSON** — `ArchitectureGraph` with nodes, edges, boundaries, stats and warnings.
 2. **Archify-compatible architecture IR** — `schema_version: 1`, `diagram_type: "architecture"`, components, boundaries, connections, cards, portable `meta.output`. It can be exported and handed to an Archify-compatible renderer if desired.
-3. **Standalone interactive HTML** — one offline, self-contained file with search, layer filter, node details, upstream/downstream reachability, legend, light/dark theme, zoom and SVG export. All data is embedded; no CDN, font, script or network request is used.
+3. **Standalone interactive HTML** — one offline, self-contained file with search across all fields and metadata, artifact-kind columns, a **Show connected** toggle, layer filter, node details, upstream/downstream reachability, legend, light/dark theme, zoom and SVG export. All data is embedded; no CDN, font, script or network request is used.
 
 ## CLI
 
@@ -54,7 +54,7 @@ All routes require the `architecture` capability and the `studio:inspect` or `st
 
 - **MCP**: `studio.architecture` with `view: "map" | "diagram" | "summary"` and optional filters.
 - **GraphQL**: `{ architecture(layer: "...", kind: "...", origin: "...") }`.
-- **UI**: the **Architecture** view renders a dark layered node map with a project hub, curved dependency edges, map/list/files toggle, search, filter toolbar (layer and kind), zoom controls, full-page and native fullscreen graph modes (toolbar toggles, `Escape` exit and synchronized fullscreen state), a details drawer (metadata rendered with the Arc JSON viewer, outgoing/incoming links) and a **Download HTML** button. Its **Files** view renders the scanned files and folders as a keyboard-navigable tree (Arc `TreeView`) next to the entities of the selected file. The **Pipelines** view uses the same map paradigm for routes, middleware, guards, validation, cache, handlers, controllers, events, jobs, plugins, hooks, queues, modules and resources, with enriched node metadata and route timeline/ecosystem/diff panels.
+- **UI**: the **Architecture** view renders a dark node map grouped into artifact-kind columns (routes, controllers, sockets, MCP, middleware, guards, hooks, handlers, services, plugins, agents, …) with a project hub, curved dependency edges, map/list/files toggle, exact-case search across every node field and metadata with a **Show connected** toggle, filter toolbar (layer and kind), zoom controls, full-page and native fullscreen graph modes (toolbar toggles, `Escape` exit and synchronized fullscreen state), a details sheet (metadata rendered with the Arc JSON viewer, outgoing/incoming links) and a **Download HTML** button. Its **Files** view renders the scanned files and folders as a keyboard-navigable tree (Arc `TreeView`) next to the entities of the selected file. The **Pipelines** view uses the same map paradigm for routes, middleware, guards, validation, cache, handlers, controllers, events, jobs, plugins, hooks, queues, modules and resources, with enriched node metadata and route timeline/ecosystem/diff panels.
 
 ```ts
 const graph = await kernel.services.architecture.map(principal, {title: "Orders platform"})

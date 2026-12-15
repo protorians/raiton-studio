@@ -2,6 +2,20 @@
 
 All notable changes to `@raiton/studio` are documented here.
 
+## 0.5.0 — 2026-12-15
+
+### Added
+
+- Brand identity: the Protorians "Retro" mark recoloured with the Studio orange palette (`BrandLogo`), a favicon and a boot splash (static `#boot-splash` in `index.html` followed by the animated `SplashScreen` with reduced-motion support) while the SPA bundle loads.
+- Responsive right-hand `DetailSheet` for list and table details: agent run traces, resource records with an inline edit form, database rows, debug root cause, inspector jobs and events, observability routes, pipeline nodes/timeline and architecture nodes.
+- Architecture views group node columns by artifact kind (routes, controllers, sockets, MCP, middleware, guards, hooks, handlers, services, plugins, agents, …) in order instead of by layer, in both the SPA and the standalone HTML export. Search matches every node field and metadata with exact case, and the new **Show connected** toggle expands the result to all connected nodes.
+- Flow canvases align connected blocks on the same row across artifact columns with an iterative row-assignment sweep.
+- New UI labels (`architecture.showConnected`, `database.rowDetail`, `observability.routeDetail`) across the five locale catalogs.
+
+### Changed
+
+- Resource detail and edit panels are consolidated into the detail sheet; the pipelines graph canvas is taller (`85vh`) and its route timeline opens in a sheet; selecting an architecture file no longer auto-selects its first entity.
+
 ## 0.4.0 — 2026-12-15
 
 ### Added

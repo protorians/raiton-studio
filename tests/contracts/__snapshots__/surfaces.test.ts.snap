@@ -1,6 +1,6 @@
 // Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-exports[`contract snapshots keeps the OpenAPI document stable 1`] = `"882efa2367ccc504483436e02e06fd02de076ff6d332169ae0c3a07a9a3b805f"`;
+exports[`contract snapshots keeps the OpenAPI document stable 1`] = `"6d8b7fb287e4de138b65952d8dbfe8078e04c2ae2ad0b10ee7cfc9293b746864"`;
 
 exports[`contract snapshots keeps the filtered manifest stable 1`] = `
 {

@@ -1,7 +1,8 @@
-import {ArrowRight, Download, Layers, Network, X} from "lucide-react"
+import {ArrowRight, Download, Network} from "lucide-react"
 import {useEffect, useMemo, useState} from "react"
 import {apiDownload, apiGet} from "../../api/client.ts"
 import {FilterToolbar, type TreeNode, TreeView} from "../../components/arc/index.ts"
+import {DetailSheet} from "../../components/detail-sheet.tsx"
 import {
   FlowCanvas,
   type FlowColumnModel,
@@ -24,7 +25,7 @@ import {
   IconZap,
 } from "../../components/icons.tsx"
 import {FilterTabs, JsonViewer, SearchField, SectionCard, StatusBadge} from "../../components/overtrue/index.ts"
-import {Alert, AlertDescription, Button} from "../../components/ui/index.ts"
+import {Alert, AlertDescription, Button, Checkbox, Label} from "../../components/ui/index.ts"
 import {type StudioLocale, t} from "../../i18n/index.ts"
 
 interface ArchitectureNode {
@@ -100,6 +101,63 @@ const LAYER_LABELS: Record<string, string> = {
   infrastructure: "Infrastructure",
   module: "Modules",
   binding: "Bindings",
+  external: "External",
+}
+
+const ARTIFACT_ORDER = [
+  "route",
+  "controller",
+  "socket",
+  "mcp",
+  "middleware",
+  "guard",
+  "hook",
+  "handler",
+  "service",
+  "plugin",
+  "agent",
+  "resource",
+  "entity",
+  "command",
+  "query",
+  "event",
+  "subscriber",
+  "queue",
+  "processor",
+  "scheduler",
+  "repository",
+  "adapter",
+  "module",
+  "kit",
+  "bridge",
+  "external",
+]
+const ARTIFACT_LABELS: Record<string, string> = {
+  route: "Routes",
+  controller: "Controllers",
+  socket: "Sockets",
+  mcp: "MCP",
+  middleware: "Middleware",
+  guard: "Guards",
+  hook: "Hooks",
+  handler: "Handlers",
+  service: "Services",
+  plugin: "Plugins",
+  agent: "Agents",
+  resource: "Resources",
+  entity: "Entities",
+  command: "Commands",
+  query: "Queries",
+  event: "Events",
+  subscriber: "Subscribers",
+  queue: "Queues",
+  processor: "Processors",
+  scheduler: "Schedulers",
+  repository: "Repositories",
+  adapter: "Adapters",
+  module: "Modules",
+  kit: "Kits",
+  bridge: "Bridges",
   external: "External",
 }
 
@@ -297,6 +355,20 @@ function nodeAriaLabel(node: ArchitectureNode): string {
   return `${node.label}, ${node.kind}`
 }
 
+function nodeSearchText(node: ArchitectureNode): string {
+  return [
+    node.id,
+    node.name ?? "",
+    node.label,
+    node.kind,
+    node.layer,
+    node.file ?? "",
+    node.origin ?? "",
+    node.package ?? "",
+    JSON.stringify(node.metadata ?? {}),
+  ].join("\n")
+}
+
 interface TreeDirectory {
   folders: Map<string, TreeDirectory>
   files: Map<string, string>
@@ -365,6 +437,7 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
   const [layer, setLayer] = useState("all")
   const [kind, setKind] = useState("all")
   const [query, setQuery] = useState("")
+  const [showConnected, setShowConnected] = useState(false)
   const [view, setView] = useState<"map" | "isometric" | "list" | "files">("map")
   const [selected, setSelected] = useState<string | null>(null)
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
@@ -379,25 +452,40 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
 
   const visibleNodes = useMemo(() => {
     if (!graph) return []
-    const needle = query.trim().toLowerCase()
-    return graph.nodes.filter((node) => {
+    const baseNodes = graph.nodes.filter((node) => {
       if (layer !== "all" && node.layer !== layer) return false
       if (kind !== "all" && node.kind !== kind) return false
-      if (!needle) return true
-      return [
-        node.label,
-        node.kind,
-        node.layer,
-        node.file ?? "",
-        node.package ?? "",
-        node.origin ?? "",
-        JSON.stringify(node.metadata ?? {}),
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle)
+      return true
     })
-  }, [graph, layer, kind, query])
+    const needle = query.trim()
+    if (!needle) return baseNodes
+    const matches = baseNodes.filter((node) => nodeSearchText(node).includes(needle))
+    if (!showConnected || matches.length === 0) return matches
+
+    const baseIds = new Set(baseNodes.map((node) => node.id))
+    const adjacency = new Map<string, string[]>()
+    for (const edge of graph.edges ?? []) {
+      if (!baseIds.has(edge.source) || !baseIds.has(edge.target)) continue
+      const sourceEdges = adjacency.get(edge.source)
+      if (sourceEdges) sourceEdges.push(edge.target)
+      else adjacency.set(edge.source, [edge.target])
+      const targetEdges = adjacency.get(edge.target)
+      if (targetEdges) targetEdges.push(edge.source)
+      else adjacency.set(edge.target, [edge.source])
+    }
+    const connected = new Set(matches.map((node) => node.id))
+    const queue = [...connected]
+    for (let index = 0; index < queue.length; index += 1) {
+      const current = queue[index]
+      if (!current) continue
+      for (const related of adjacency.get(current) ?? []) {
+        if (connected.has(related)) continue
+        connected.add(related)
+        queue.push(related)
+      }
+    }
+    return baseNodes.filter((node) => connected.has(node.id))
+  }, [graph, layer, kind, query, showConnected])
 
   const nodeById = useMemo(() => new Map((graph?.nodes ?? []).map((node) => [node.id, node])), [graph])
   const {tree: fileTree, byFile: nodesByFile} = useMemo(
@@ -415,19 +503,25 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
     return [...LAYERS, ...extra]
   }, [graph])
 
+  const artifactOrder = useMemo(() => {
+    const extra = new Set<string>()
+    for (const node of graph?.nodes ?? []) if (!ARTIFACT_ORDER.includes(node.kind)) extra.add(node.kind)
+    return [...ARTIFACT_ORDER, ...extra]
+  }, [graph])
+
   const columns = useMemo<FlowColumnModel[]>(() => {
     const groups = new Map<string, ArchitectureNode[]>()
-    for (const name of layerOrder) groups.set(name, [])
+    for (const name of artifactOrder) groups.set(name, [])
     for (const node of visibleNodes) {
-      const list = groups.get(node.layer)
+      const list = groups.get(node.kind)
       if (list) list.push(node)
-      else groups.set(node.layer, [node])
+      else groups.set(node.kind, [node])
     }
-    return layerOrder
+    return artifactOrder
       .filter((name) => (groups.get(name) ?? []).length > 0)
       .map((name) => ({
         id: name,
-        label: LAYER_LABELS[name] ?? name,
+        label: ARTIFACT_LABELS[name] ?? name,
         nodes: (groups.get(name) ?? []).map<FlowNodeModel>((node) => {
           const layers = methodLayerModels(node)
           return {
@@ -443,7 +537,7 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
           }
         }),
       }))
-  }, [layerOrder, visibleNodes])
+  }, [artifactOrder, visibleNodes])
 
   const visibleIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes])
   const visibleEdges = useMemo(
@@ -516,31 +610,9 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
 
   const detailBody = selectedNode ? (
     <div className="space-y-4">
-      <div className="flow-detail-head">
-        <div className="min-w-0">
-          <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-            {selectedNode.kind} · {selectedNode.layer}
-          </p>
-          <h3 className="mt-1.5 text-sm font-semibold text-foreground">{selectedNode.label}</h3>
-          <p className="mt-1.5 text-[11px] text-muted-foreground">
-            {selectedNode.origin ?? "manifest"}
-            {selectedNode.package ? ` · ${selectedNode.package}` : ""}
-          </p>
-          {selectedNode.file ? (
-            <p className="mt-1.5 break-all font-mono text-[10.5px] text-foreground/80">{selectedNode.file}</p>
-          ) : null}
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-sm"
-          className="size-7"
-          aria-label={t(locale, "graph.close")}
-          onClick={() => setSelected(null)}
-        >
-          <X className="size-3.5" />
-        </Button>
-      </div>
+      {selectedNode.file ? (
+        <p className="break-all font-mono text-[10.5px] text-foreground/80">{selectedNode.file}</p>
+      ) : null}
 
       {methodList(selectedNode.metadata).length > 0 ? (
         <section className="space-y-2" aria-label={t(locale, "architecture.methods")}>
@@ -650,14 +722,7 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
         </ul>
       </section>
     </div>
-  ) : (
-    <div className="space-y-3">
-      <span className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-secondary text-primary-soft">
-        <Layers className="size-4" aria-hidden="true" />
-      </span>
-      <p className="text-[11px] leading-relaxed text-muted-foreground">{t(locale, "architecture.instructions")}</p>
-    </div>
-  )
+  ) : null
 
   const listGroups = columns.filter((column) => column.nodes.length > 0)
 
@@ -696,14 +761,30 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
             </Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <SearchField
-              label={t(locale, "architecture.search")}
-              value={query}
-              onValueChange={setQuery}
-              placeholder={t(locale, "architecture.search")}
-              containerClassName="min-w-[180px] flex-1"
-              className="text-xs"
-            />
+            <div className="flex min-w-[280px] flex-1 flex-wrap items-center gap-2">
+              <SearchField
+                label={t(locale, "architecture.search")}
+                value={query}
+                onValueChange={setQuery}
+                placeholder={t(locale, "architecture.search")}
+                containerClassName="min-w-[180px] flex-1"
+                className="text-xs"
+              />
+              <div className="flex shrink-0 items-center gap-2">
+                <Checkbox
+                  id="architecture-show-connected"
+                  checked={showConnected}
+                  disabled={!query.trim()}
+                  onCheckedChange={(checked) => setShowConnected(checked === true)}
+                />
+                <Label
+                  htmlFor="architecture-show-connected"
+                  className="cursor-pointer normal-case tracking-normal text-xs text-muted-foreground"
+                >
+                  {t(locale, "architecture.showConnected")}
+                </Label>
+              </div>
+            </div>
             <div className="min-w-[280px] flex-1">
               <FilterToolbar
                 label={t(locale, "filters.active")}
@@ -804,7 +885,6 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
                     {label: t(locale, "architecture.injection"), value: graph.stats.injectionBindings},
                   ],
                 }}
-                detail={selectedNode ? detailBody : undefined}
               />
             ) : view === "files" ? (
               <div className="grid min-h-0 flex-1 gap-4 overflow-auto p-4 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
@@ -819,8 +899,7 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
                         if (!node.id.startsWith("file:")) return
                         const filePath = node.id.slice("file:".length)
                         setSelectedFile(filePath)
-                        const first = nodesByFile.get(filePath)?.[0]
-                        if (first) setSelected(first.id)
+                        setSelected(null)
                       }}
                     />
                   ) : (
@@ -866,9 +945,6 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
                             </li>
                           ))}
                         </ul>
-                      ) : null}
-                      {selectedNode ? (
-                        <div className="rounded-lg border border-border bg-secondary/30 p-4">{detailBody}</div>
                       ) : null}
                     </>
                   ) : (
@@ -920,7 +996,6 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
                       {t(locale, "common.none")}
                     </p>
                   ) : null}
-                  {selectedNode ? <aside className="map-list-section max-w-md">{detailBody}</aside> : null}
                 </div>
               </div>
             )}
@@ -941,6 +1016,23 @@ export function ArchitectureView({locale}: {locale: StudioLocale}) {
           </div>
         ) : null}
       </SectionCard>
+
+      <DetailSheet
+        open={selectedNode !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null)
+        }}
+        title={selectedNode ? selectedNode.label : t(locale, "graph.details")}
+        description={
+          selectedNode
+            ? [selectedNode.kind, selectedNode.layer, selectedNode.origin ?? "manifest", selectedNode.package]
+                .filter(Boolean)
+                .join(" · ")
+            : undefined
+        }
+      >
+        {detailBody}
+      </DetailSheet>
 
       {error ? (
         <Alert variant="destructive">

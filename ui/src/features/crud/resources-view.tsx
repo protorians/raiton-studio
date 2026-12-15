@@ -1,7 +1,8 @@
-import {ArrowRight, Check, Columns3, Download, Filter, Plus, RefreshCw, Save, Sparkles, X} from "lucide-react"
+import {ArrowRight, Check, Columns3, Download, Filter, Plus, Save, Sparkles, X} from "lucide-react"
 import {useEffect, useMemo, useState} from "react"
 import {apiDelete, apiGet, apiPatch, apiPost} from "../../api/client.ts"
 import {FilterToolbar} from "../../components/arc/index.ts"
+import {DetailSheet} from "../../components/detail-sheet.tsx"
 import {EmptyState, JsonViewer, SectionCard, StatusBadge} from "../../components/overtrue/index.ts"
 import {
   Alert,
@@ -680,25 +681,53 @@ export function ResourcesView({locale}: {locale: StudioLocale}) {
               />
             </SectionCard>
 
-            {detail ? (
-              <SectionCard
-                title={
-                  <span className="inline-flex items-center gap-2">
-                    <span className="inline-flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-primary-soft">
-                      <Columns3 className="size-3.5" aria-hidden="true" />
-                    </span>
-                    {t(locale, "resources.detail")}
-                  </span>
-                }
+            {detail && selected ? (
+              <DetailSheet
+                open={detail !== null}
+                onOpenChange={(open) => {
+                  if (!open) setDetail(null)
+                }}
+                title={t(locale, "resources.detail")}
+                description={`${selected.label} · ${String(detail.id ?? "")}`}
               >
-                <JsonViewer
-                  data={detail}
-                  rootName="item"
-                  title={t(locale, "resources.detail")}
-                  defaultExpandDepth={2}
-                  maxHeight={360}
-                />
-              </SectionCard>
+                <div className="space-y-5">
+                  <JsonViewer
+                    data={detail}
+                    rootName="item"
+                    title={t(locale, "resources.detail")}
+                    defaultExpandDepth={2}
+                    maxHeight={360}
+                  />
+                  {!selected.readOnly ? (
+                    <section className="space-y-3 border-t border-border pt-4">
+                      <h3 className="text-xs font-semibold text-foreground">{t(locale, "resources.form")}</h3>
+                      <ResourceForm
+                        schema={selected.schema}
+                        initial={detail}
+                        submitLabel={t(locale, "common.save")}
+                        cancelLabel={t(locale, "common.cancel")}
+                        onSubmit={async (data) => {
+                          const updated = await apiPatch<Record<string, unknown>>(
+                            `/resources/${selected.module}/${selected.name}/items/${String(detail.id)}`,
+                            data,
+                          )
+                          setDetail((current) =>
+                            current
+                              ? {
+                                  ...current,
+                                  ...data,
+                                  ...(updated && typeof updated === "object" ? updated : {}),
+                                }
+                              : current,
+                          )
+                          setQuery((current) => ({...current}))
+                        }}
+                        onCancel={() => setDetail(null)}
+                      />
+                    </section>
+                  ) : null}
+                </div>
+              </DetailSheet>
             ) : null}
 
             {creating ? (
@@ -722,30 +751,6 @@ export function ResourcesView({locale}: {locale: StudioLocale}) {
                     setQuery((current) => ({...current, offset: current.offset}))
                   }}
                   onCancel={() => setCreating(false)}
-                />
-              </SectionCard>
-            ) : null}
-
-            {detail && !selected.readOnly ? (
-              <SectionCard
-                title={
-                  <span className="inline-flex items-center gap-2">
-                    <span className="inline-flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-primary-soft">
-                      <RefreshCw className="size-3.5" aria-hidden="true" />
-                    </span>
-                    {t(locale, "common.save")}
-                  </span>
-                }
-              >
-                <ResourceForm
-                  schema={selected.schema}
-                  initial={detail}
-                  submitLabel={t(locale, "common.save")}
-                  cancelLabel={t(locale, "common.cancel")}
-                  onSubmit={async (data) => {
-                    await apiPatch(`/resources/${selected.module}/${selected.name}/items/${String(detail.id)}`, data)
-                    setQuery((current) => ({...current}))
-                  }}
                 />
               </SectionCard>
             ) : null}

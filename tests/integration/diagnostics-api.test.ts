@@ -9,7 +9,7 @@ describe("diagnostics API", () => {
     const report = await response.json()
     expect(report.healthy).toBe(true)
     expect(report.status).toBe("healthy")
-    expect(report.adapterVersion).toBe("0.4.0")
+    expect(report.adapterVersion).toBe("0.5.0")
     expect(report.activeCapabilities).toContain("crud")
     expect(report.compatibility.compatible).toBe(true)
     expect(report.checks.map((check: any) => check.name)).toEqual(

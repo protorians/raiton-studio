@@ -5,7 +5,7 @@ Contract-driven back office and developer console for the Raiton framework: gene
 ## Package
 
 - Name: `@raiton/studio`
-- Version: `0.4.0`
+- Version: `0.5.0`
 - Runtime: Bun >= 1.4, Raiton `6.22.0-beta.48`
 - Entry point: `source/index.ts`
 - Artifact Bridge: `"raiton": { "artifacts": "./source/artifacts.ts" }`
@@ -17,7 +17,7 @@ Every capability is independently toggleable; disabled capabilities mount no rou
 
 - `crud`: list, detail, create, update, delete through the shared CQRS bus, with a virtualized table for large result sets.
 - `data-explorer`: filters, server-side pagination/sort, controlled export, saved views.
-- UI components: overtrue/ui (ui.overtrue.xyz) admin components vendored under `ui/src/components/overtrue/` (`PageHeader`, `SectionCard`, `MetricGroup`, `StatCard`, `StatusBadge`, `EmptyState`, `FilterTabs`, `SearchField`, `JsonViewer`, `LogStream`, `RunSteps`, `Sparkline`, `ResourceProgress`, `ServiceMap`, …) configured through the `@overtrue` registry in `ui/components.json`; graph node cards in Architecture and Pipelines follow the `ServiceMap` card anatomy; Arc (uiarc.dev) `CodeBlock` for SQL plans, `FilterToolbar` for active filter chips, `TreeView` for the scanned file/folder tree.
+- UI components: overtrue/ui (ui.overtrue.xyz) admin components vendored under `ui/src/components/overtrue/` (`PageHeader`, `SectionCard`, `MetricGroup`, `StatCard`, `StatusBadge`, `EmptyState`, `FilterTabs`, `SearchField`, `JsonViewer`, `LogStream`, `RunSteps`, `Sparkline`, `ResourceProgress`, `ServiceMap`, …) configured through the `@overtrue` registry in `ui/components.json`; graph node cards in Architecture and Pipelines follow the `ServiceMap` card anatomy; Arc (uiarc.dev) `CodeBlock` for SQL plans, `FilterToolbar` for active filter chips, `TreeView` for the scanned file/folder tree; `DetailSheet` for responsive right-hand details, the Protorians Retro `BrandLogo`, favicon and `SplashScreen` boot overlay.
 - `inspectors`: queues, jobs, events, outbox, DLQ, audited replay.
 - `playground`: bounded command/query/route/MCP execution with budgets and history.
 - `agent-console`: run listing, detail, replay, approvals.
@@ -27,7 +27,7 @@ Every capability is independently toggleable; disabled capabilities mount no rou
 - `observability`: in-memory performance/storage, Prometheus parser, ring buffer, SSE.
 - `database`: project ORM introspection, rows, guarded SQL, audited writes, explain, export.
 - `hub`: registry (`studio.projects.json`), health with timeout/cache, deep links, no proxy, tokenEnv references only.
-- `architecture`: deterministic map from artifacts, artifact-bridge bindings, dependency injection and external imports, with rich node metadata (routes, guards, controllers, services, entities, messages, schedules, MCP, sockets, detailed class methods with visibility, decorators, parameters, return types and source lines) — graph JSON, Archify-compatible architecture IR, standalone interactive HTML and layered map/list/files UI (Arc TreeView file tree, full-page and fullscreen modes); no AI, no network.
+- `architecture`: deterministic map from artifacts, artifact-bridge bindings, dependency injection and external imports, with rich node metadata (routes, guards, controllers, services, entities, messages, schedules, MCP, sockets, detailed class methods with visibility, decorators, parameters, return types and source lines) — graph JSON, Archify-compatible architecture IR, standalone interactive HTML and map/list/files UI grouped into artifact-kind columns with exact-case search across all fields/metadata, a Show connected toggle, Arc TreeView file tree and full-page/fullscreen modes; no AI, no network.
 
 ## Auth and security
 

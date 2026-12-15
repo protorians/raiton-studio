@@ -1,6 +1,7 @@
-import {Bot, RefreshCw, Sliders} from "lucide-react"
+import {Bot, RefreshCw} from "lucide-react"
 import {useCallback, useEffect, useState} from "react"
 import {apiGet, apiPost} from "../../api/client.ts"
+import {DetailSheet} from "../../components/detail-sheet.tsx"
 import {
   EmptyState,
   JsonViewer,
@@ -114,93 +115,87 @@ export function AgentsView({locale}: {locale: StudioLocale}) {
   }
 
   return (
-    <section className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
-      <div className="space-y-4">
-        <SectionCard
-          title={
-            <span className="inline-flex items-center gap-2">
-              <span className="inline-flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-primary-soft">
-                <Bot className="size-3.5" aria-hidden="true" />
-              </span>
-              {t(locale, "agents.runs")}
-            </span>
-          }
-          actions={<StatusBadge variant="neutral">{runs.length}</StatusBadge>}
-        >
-          {runs.length === 0 ? (
-            <EmptyState title={t(locale, "common.none")} description={t(locale, "agents.runs")} />
-          ) : (
-            <ul className="space-y-2">
-              {runs.map((run) => (
-                <li
-                  key={run.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-secondary/30 px-3 py-2.5"
-                >
-                  <span className="flex min-w-0 flex-wrap items-center gap-2">
-                    <StatusBadge variant="neutral" className="font-mono">
-                      {run.id}
-                    </StatusBadge>
-                    <span className="truncate text-xs font-medium text-foreground">{run.agentId}</span>
-                    <StatusBadge variant={runVariant(run.status)}>{run.status}</StatusBadge>
-                    {run.cost !== undefined ? (
-                      <span className="text-[11px] text-muted-foreground">${run.cost}</span>
-                    ) : null}
-                  </span>
-                  <span className="flex flex-wrap items-center gap-1">
-                    <Button variant="link" size="sm" onClick={() => void openRun(run.id)}>
-                      {t(locale, "common.open")}
-                    </Button>
-                    <Button
-                      variant="link"
-                      size="sm"
-                      onClick={() => {
-                        setConfirmed(false)
-                        setPendingReplay(run)
-                      }}
-                    >
-                      {t(locale, "debug.replay")}
-                    </Button>
-                    {run.status === "awaiting-approval" ? (
-                      <>
-                        <Button variant="link" size="sm" onClick={() => void decide(run, true)}>
-                          {t(locale, "agents.approve")}
-                        </Button>
-                        <Button
-                          variant="link"
-                          size="sm"
-                          className="text-destructive"
-                          onClick={() => void decide(run, false)}
-                        >
-                          {t(locale, "agents.reject")}
-                        </Button>
-                      </>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {message ? <p className="mt-3 text-xs text-success">{message}</p> : null}
-          {error ? (
-            <Alert variant="destructive" className="mt-3">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : null}
-        </SectionCard>
-      </div>
-
+    <section className="space-y-4">
       <SectionCard
-        className="h-fit"
         title={
           <span className="inline-flex items-center gap-2">
             <span className="inline-flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-primary-soft">
-              <Sliders className="size-3.5" aria-hidden="true" />
+              <Bot className="size-3.5" aria-hidden="true" />
             </span>
-            {t(locale, "agents.trace")}
-            {detail ? <span className="font-mono text-xs font-normal text-muted-foreground">{detail.id}</span> : null}
+            {t(locale, "agents.runs")}
           </span>
         }
-        contentClassName="space-y-4"
+        actions={<StatusBadge variant="neutral">{runs.length}</StatusBadge>}
+      >
+        {runs.length === 0 ? (
+          <EmptyState title={t(locale, "common.none")} description={t(locale, "agents.runs")} />
+        ) : (
+          <ul className="space-y-2">
+            {runs.map((run) => (
+              <li
+                key={run.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-secondary/30 px-3 py-2.5"
+              >
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                  <StatusBadge variant="neutral" className="font-mono">
+                    {run.id}
+                  </StatusBadge>
+                  <span className="truncate text-xs font-medium text-foreground">{run.agentId}</span>
+                  <StatusBadge variant={runVariant(run.status)}>{run.status}</StatusBadge>
+                  {run.cost !== undefined ? (
+                    <span className="text-[11px] text-muted-foreground">${run.cost}</span>
+                  ) : null}
+                </span>
+                <span className="flex flex-wrap items-center gap-1">
+                  <Button variant="link" size="sm" onClick={() => void openRun(run.id)}>
+                    {t(locale, "common.open")}
+                  </Button>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={() => {
+                      setConfirmed(false)
+                      setPendingReplay(run)
+                    }}
+                  >
+                    {t(locale, "debug.replay")}
+                  </Button>
+                  {run.status === "awaiting-approval" ? (
+                    <>
+                      <Button variant="link" size="sm" onClick={() => void decide(run, true)}>
+                        {t(locale, "agents.approve")}
+                      </Button>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="text-destructive"
+                        onClick={() => void decide(run, false)}
+                      >
+                        {t(locale, "agents.reject")}
+                      </Button>
+                    </>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {message ? <p className="mt-3 text-xs text-success">{message}</p> : null}
+        {error ? (
+          <Alert variant="destructive" className="mt-3">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+      </SectionCard>
+
+      <DetailSheet
+        open={detail !== null}
+        onOpenChange={(open) => {
+          if (!open) setDetail(null)
+        }}
+        title={t(locale, "agents.trace")}
+        description={detail ? `${detail.agentId} · ${detail.id}` : undefined}
+        bodyClassName="space-y-4"
       >
         {detail ? (
           <>
@@ -261,10 +256,8 @@ export function AgentsView({locale}: {locale: StudioLocale}) {
               />
             </div>
           </>
-        ) : (
-          <EmptyState title={t(locale, "common.none")} description={t(locale, "agents.trace")} />
-        )}
-      </SectionCard>
+        ) : null}
+      </DetailSheet>
 
       <AlertDialog
         open={pendingReplay !== null}

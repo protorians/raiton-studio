@@ -21,8 +21,10 @@ import {
 } from "lucide-react"
 import {lazy, Suspense, useEffect, useId, useState} from "react"
 import {apiRequest, clearAccessToken, getAccessToken, setAccessToken} from "./api/client.ts"
+import {BrandLogo} from "./components/brand-logo.tsx"
 import {ErrorBoundary} from "./components/error-boundary.tsx"
 import {PageHeader, StatusBadge} from "./components/overtrue/index.ts"
+import {SplashScreen} from "./components/splash-screen.tsx"
 import {
   Alert,
   AlertDescription,
@@ -174,24 +176,12 @@ const HEALTH_BADGE: Record<"idle" | "ok" | "warn" | "bad", "neutral" | "success"
   idle: "neutral",
 }
 
-function BrandMark() {
-  return (
-    <span className="inline-grid size-8 shrink-0 place-items-center" aria-hidden="true">
-      <svg viewBox="0 0 34 34" className="size-8">
-        <title>Raiton Studio</title>
-        <circle cx="17" cy="17" r="17" fill="#ffffff" />
-        <circle cx="17" cy="17" r="12.5" fill="none" stroke="#0a0a10" strokeWidth="2.4" />
-        <path d="M17 10.5a6.5 6.5 0 0 1 0 13" fill="none" stroke="#0a0a10" strokeWidth="2.4" strokeLinecap="round" />
-        <circle cx="17" cy="17" r="2.2" fill="#ff7a1a" />
-      </svg>
-    </span>
-  )
-}
-
 function Brand() {
   return (
     <div className="flex items-center gap-2.5">
-      <BrandMark />
+      <span aria-hidden="true" className="inline-grid size-10 shrink-0 place-items-center rounded-xl">
+        <BrandLogo decorative className="h-6 w-auto" />
+      </span>
       <span className="text-sm font-semibold tracking-tight text-foreground">
         Raiton <span className="font-normal text-muted-foreground">Studio</span>
       </span>
@@ -544,9 +534,6 @@ function AppShell({
       <Sidebar className="hidden h-svh shrink-0 md:flex">
         <SidebarHeader className="border-b border-sidebar-border">
           <Brand />
-          <TypographyMuted className="text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/50">
-            @raiton/studio
-          </TypographyMuted>
         </SidebarHeader>
         <SidebarContent>
           <StudioNavigation
@@ -766,15 +753,18 @@ export function App() {
   }, [healthTick])
 
   return (
-    <SidebarProvider>
-      <AppShell
-        locale={locale}
-        setLocale={setLocale}
-        health={health}
-        unavailable={unavailable}
-        setHealthTick={setHealthTick}
-      />
-    </SidebarProvider>
+    <>
+      <SplashScreen label={t(locale, "common.loading")} />
+      <SidebarProvider>
+        <AppShell
+          locale={locale}
+          setLocale={setLocale}
+          health={health}
+          unavailable={unavailable}
+          setHealthTick={setHealthTick}
+        />
+      </SidebarProvider>
+    </>
   )
 }
 
